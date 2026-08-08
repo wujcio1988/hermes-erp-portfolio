@@ -1,0 +1,15 @@
+title: Hermes Agent w ERP — Portfolio
+description: >-
+  Case study: w pełni zautomatyzowany system operacyjny dla firmy wdrożeniowej ERP
+  na bazie Hermes Agent — email, eMU, baza wiedzy, 40+ cron jobs.
+author: Artur Kozłowski
+github_username: wujcio1988
+theme: jekyll-theme-cayman
+show_downloads: false
+google_analytics:
+plugins:
+  - jemoji
+markdown: kramdown
+kramdown:
+  parse_block_html: true
+  syntax_highlighter: rouge

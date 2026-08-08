@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Background -->
+  <rect width="1200" height="850" fill="#0d1117" rx="12"/>
+
+  <!-- Title -->
+  <text x="600" y="35" text-anchor="middle" fill="#58a6ff" font-size="22" font-weight="bold">Hermes Agent — ERP Operations Architecture</text>
+  <text x="600" y="58" text-anchor="middle" fill="#8b949e" font-size="13">Automated email, eMU, knowledge base &amp; cron orchestration</text>
+
+  <!-- Telegram Layer -->
+  <rect x="350" y="80" width="500" height="70" fill="#1a1f2e" stroke="#58a6ff" stroke-width="2" rx="8"/>
+  <text x="600" y="105" text-anchor="middle" fill="#58a6ff" font-size="14" font-weight="bold">Telegram Gateway</text>
+  <text x="600" y="125" text-anchor="middle" fill="#8b949e" font-size="11">Chat · Mini Apps (HTML) · Quick Commands · Voice · Topics</text>
+  <text x="600" y="140" text-anchor="middle" fill="#8b949e" font-size="11">User interface — 24/7 from phone</text>
+
+  <!-- Arrow TG → Hermes -->
+  <line x1="600" y1="150" x2="600" y2="175" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Hermes Agent Core -->
+  <rect x="300" y="180" width="600" height="120" fill="#1a2332" stroke="#3fb950" stroke-width="2" rx="8"/>
+  <text x="600" y="205" text-anchor="middle" fill="#3fb950" font-size="14" font-weight="bold">Hermes Agent (WSL2)</text>
+
+  <!-- MoA Box -->
+  <rect x="320" y="215" width="160" height="75" fill="#0d1117" stroke="#f0883e" stroke-width="1.5" rx="6"/>
+  <text x="400" y="232" text-anchor="middle" fill="#f0883e" font-size="11" font-weight="bold">MoA Presets</text>
+  <text x="400" y="248" text-anchor="middle" fill="#8b949e" font-size="10">balanced (DS+Kimi+Qwen→GLM)</text>
+  <text x="400" y="262" text-anchor="middle" fill="#8b949e" font-size="10">code (DS-pro+Kimi-code→Kimi)</text>
+  <text x="400" y="276" text-anchor="middle" fill="#8b949e" font-size="10">premium (→Grok, VPN)</text>
+
+  <!-- Profiles Box -->
+  <rect x="500" y="215" width="140" height="75" fill="#0d1117" stroke="#a371f7" stroke-width="1.5" rx="6"/>
+  <text x="570" y="232" text-anchor="middle" fill="#a371f7" font-size="11" font-weight="bold">Profiles</text>
+  <text x="570" y="248" text-anchor="middle" fill="#8b949e" font-size="10">default (orchestr.)</text>
+  <text x="570" y="262" text-anchor="middle" fill="#8b949e" font-size="10">tech-worker (SQL)</text>
+  <text x="570" y="276" text-anchor="middle" fill="#8b949e" font-size="10">optima_api (docs)</text>
+
+  <!-- Skills Box -->
+  <rect x="660" y="215" width="120" height="75" fill="#0d1117" stroke="#79c0ff" stroke-width="1.5" rx="6"/>
+  <text x="720" y="232" text-anchor="middle" fill="#79c0ff" font-size="11" font-weight="bold">Skills</text>
+  <text x="720" y="248" text-anchor="middle" fill="#8b949e" font-size="10">60+ procedures</text>
+  <text x="720" y="262" text-anchor="middle" fill="#8b949e" font-size="10">15+ eMU</text>
+  <text x="720" y="276" text-anchor="middle" fill="#8b949e" font-size="10">4+ ERP/SQL</text>
+
+  <!-- Arrow Hermes → Cron -->
+  <line x1="600" y1="300" x2="600" y2="325" stroke="#3fb950" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Cron Scheduler -->
+  <rect x="350" y="330" width="500" height="55" fill="#1a2332" stroke="#d29922" stroke-width="2" rx="8"/>
+  <text x="600" y="352" text-anchor="middle" fill="#d29922" font-size="13" font-weight="bold">Cron Scheduler — 40+ Automated Jobs</text>
+  <text x="600" y="370" text-anchor="middle" fill="#8b949e" font-size="11">eMU sync · Email pipeline · KB sync · Briefings · Health checks · Backups</text>
+
+  <!-- Arrows Cron → Integrations -->
+  <line x1="400" y1="385" x2="200" y2="430" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="500" y1="385" x2="450" y2="430" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="700" y1="385" x2="750" y2="430" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="800" y1="385" x2="1000" y2="430" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Email Pipeline -->
+  <rect x="50" y="440" width="280" height="170" fill="#1a1f2e" stroke="#f85149" stroke-width="2" rx="8"/>
+  <text x="190" y="462" text-anchor="middle" fill="#f85149" font-size="13" font-weight="bold">Email Pipeline</text>
+  <text x="190" y="482" text-anchor="middle" fill="#8b949e" font-size="11">himalaya CLI (IMAP/SMTP)</text>
+  <text x="190" y="498" text-anchor="middle" fill="#8b949e" font-size="11">LLM analysis (MoA)</text>
+  <text x="190" y="514" text-anchor="middle" fill="#8b949e" font-size="11">Context: eMU + KB + SQL</text>
+  <text x="190" y="530" text-anchor="middle" fill="#8b949e" font-size="11">Draft → Mini App (HTML)</text>
+  <text x="190" y="546" text-anchor="middle" fill="#8b949e" font-size="11">/draft-ok_ → SMTP send</text>
+  <text x="190" y="566" text-anchor="middle" fill="#8b949e" font-size="11">State: pending_drafts.json</text>
+  <text x="190" y="590" text-anchor="middle" fill="#f85149" font-size="10" font-style="italic">Never sends without approval</text>
+
+  <!-- eMU Portal -->
+  <rect x="360" y="440" width="280" height="170" fill="#1a1f2e" stroke="#3fb950" stroke-width="2" rx="8"/>
+  <text x="500" y="462" text-anchor="middle" fill="#3fb950" font-size="13" font-weight="bold">eMU Portal</text>
+  <text x="500" y="482" text-anchor="middle" fill="#8b949e" font-size="11">Playwright (browser auto)</text>
+  <text x="500" y="498" text-anchor="middle" fill="#8b949e" font-size="11">REST API</text>
+  <text x="500" y="514" text-anchor="middle" fill="#8b949e" font-size="11">Session management</text>
+  <text x="500" y="530" text-anchor="middle" fill="#8b949e" font-size="11">Incremental sync (checkpoints)</text>
+  <text x="500" y="546" text-anchor="middle" fill="#8b949e" font-size="11">Alerts: cancel, mid-day, comments</text>
+  <text x="500" y="566" text-anchor="middle" fill="#8b949e" font-size="11">Select2 automation (jQuery)</text>
+  <text x="500" y="590" text-anchor="middle" fill="#3fb950" font-size="10" font-style="italic">Read-only default · Write with approval</text>
+
+  <!-- Knowledge Base -->
+  <rect x="660" y="440" width="280" height="170" fill="#1a1f2e" stroke="#a371f7" stroke-width="2" rx="8"/>
+  <text x="800" y="462" text-anchor="middle" fill="#a371f7" font-size="13" font-weight="bold">Knowledge Base</text>
+  <text x="800" y="482" text-anchor="middle" fill="#8b949e" font-size="11">SQLite + FTS5</text>
+  <text x="800" y="498" text-anchor="middle" fill="#8b949e" font-size="11">nomic-embed-text (768D)</text>
+  <text x="800" y="514" text-anchor="middle" fill="#8b949e" font-size="11">LLM classification (gemma4:31b)</text>
+  <text x="800" y="530" text-anchor="middle" fill="#8b949e" font-size="11">Hybrid search: vector + FTS5</text>
+  <text x="800" y="546" text-anchor="middle" fill="#8b949e" font-size="11">Sync: every 15 min</text>
+  <text x="800" y="566" text-anchor="middle" fill="#8b949e" font-size="11">Embeddings: every 3h</text>
+  <text x="800" y="590" text-anchor="middle" fill="#a371f7" font-size="10" font-style="italic">Private — client data, never distributed</text>
+
+  <!-- ERP / MSSQL -->
+  <rect x="960" y="440" width="200" height="170" fill="#1a1f2e" stroke="#79c0ff" stroke-width="2" rx="8"/>
+  <text x="1060" y="462" text-anchor="middle" fill="#79c0ff" font-size="13" font-weight="bold">ERP / MSSQL</text>
+  <text x="1060" y="482" text-anchor="middle" fill="#8b949e" font-size="11">Microsoft SQL Server</text>
+  <text x="1060" y="498" text-anchor="middle" fill="#8b949e" font-size="11">sqlcmd (WSL → Windows)</text>
+  <text x="1060" y="514" text-anchor="middle" fill="#8b949e" font-size="11">CDN_MIETEX schema</text>
+  <text x="1060" y="530" text-anchor="middle" fill="#8b949e" font-size="11">ERP vault (git repo)</text>
+  <text x="1060" y="546" text-anchor="middle" fill="#8b949e" font-size="11">Text→SQL (local vault)</text>
+  <text x="1060" y="590" text-anchor="middle" fill="#79c0ff" font-size="10" font-style="italic">Read-only</text>
+
+  <!-- Infrastructure Layer -->
+  <rect x="50" y="640" width="1110" height="80" fill="#1a1f2e" stroke="#8b949e" stroke-width="1.5" rx="8"/>
+  <text x="600" y="662" text-anchor="middle" fill="#8b949e" font-size="12" font-weight="bold">Infrastructure</text>
+  <text x="180" y="685" text-anchor="middle" fill="#8b949e" font-size="10">Hindsight (vector memory)</text>
+  <text x="400" y="685" text-anchor="middle" fill="#8b949e" font-size="10">DB Backup (daily 04:45)</text>
+  <text x="600" y="685" text-anchor="middle" fill="#8b949e" font-size="10">Artifact Server (WSL:9877)</text>
+  <text x="800" y="685" text-anchor="middle" fill="#8b949e" font-size="10">Tailscale Serve (remote access)</text>
+  <text x="1000" y="685" text-anchor="middle" fill="#8b949e" font-size="10">Windows MCP (desktop auto)</text>
+  <text x="180" y="705" text-anchor="middle" fill="#8b949e" font-size="10">Health checks (co 30 min)</text>
+  <text x="400" y="705" text-anchor="middle" fill="#8b949e" font-size="10">Skill curator (weekend)</text>
+  <text x="600" y="705" text-anchor="middle" fill="#8b949e" font-size="10">Kanban board (SQLite)</text>
+  <text x="800" y="705" text-anchor="middle" fill="#8b949e" font-size="10">Activity logger</text>
+  <text x="1000" y="705" text-anchor="middle" fill="#8b949e" font-size="10">Ollama (embeddings)</text>
+
+  <!-- Stats -->
+  <rect x="50" y="750" width="1110" height="70" fill="#0d1117" stroke="#30363d" stroke-width="1" rx="8"/>
+  <text x="150" y="775" text-anchor="middle" fill="#58a6ff" font-size="20" font-weight="bold">40+</text>
+  <text x="150" y="795" text-anchor="middle" fill="#8b949e" font-size="10">Cron Jobs</text>
+  <text x="350" y="775" text-anchor="middle" fill="#3fb950" font-size="20" font-weight="bold">60+</text>
+  <text x="350" y="795" text-anchor="middle" fill="#8b949e" font-size="10">Skills</text>
+  <text x="550" y="775" text-anchor="middle" fill="#f0883e" font-size="20" font-weight="bold">3</text>
+  <text x="550" y="795" text-anchor="middle" fill="#8b949e" font-size="10">Profiles</text>
+  <text x="750" y="775" text-anchor="middle" fill="#a371f7" font-size="20" font-weight="bold">5+</text>
+  <text x="750" y="795" text-anchor="middle" fill="#8b949e" font-size="10">LLM Models (MoA)</text>
+  <text x="950" y="775" text-anchor="middle" fill="#f85149" font-size="20" font-weight="bold">768D</text>
+  <text x="950" y="795" text-anchor="middle" fill="#8b949e" font-size="10">Embeddings</text>
+
+  <!-- Arrow marker -->
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#58a6ff"/>
+    </marker>
+  </defs>
+</svg>
