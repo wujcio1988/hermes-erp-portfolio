@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wujcio1988.github.io/hermes-erp-portfolio/sitemap.xml

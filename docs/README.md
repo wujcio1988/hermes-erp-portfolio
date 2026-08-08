@@ -1,15 +1,22 @@
-# Hermes ERP Portfolio — Documentation
+# Dokumentacja techniczna
 
-This repository contains the portfolio case study for the Hermes Agent ERP automation system.
+Strona główna jest wizytówką systemu. Ten katalog opisuje mechanikę pod spodem: stan, crony, punkty decyzji i kontrakty między komponentami.
 
-## Contents
+## Zacznij tutaj
 
-- [`README.md`](../README.md) — Main case study (PL + EN)
-- [`docs/architecture.md`](architecture.md) — System architecture
-- [`docs/email-pipeline.md`](email-pipeline.md) — Email automation pipeline
-- [`docs/emu-workflow.md`](emu-workflow.md) — eMU portal integration
-- [`docs/knowledge-base.md`](knowledge-base.md) — Knowledge base with embeddings
-- [`docs/cron-orchestration.md`](cron-orchestration.md) — 40+ cron jobs
-- [`docs/tech-stack.md`](tech-stack.md) — Technology stack
-- [`examples/`](../examples/) — Workflow examples
-- [`diagrams/architecture.svg`](../diagrams/architecture.svg) — Architecture diagram
+- [Pełny workflow operacyjny](full-operational-workflow.md) — e-mail, proposal store, Mini Apps, eMU, tech-worker, REVIEW i delivery.
+- [Architektura systemu](architecture.md) — warstwy i przepływ danych.
+- [Pipeline poczty](email-pipeline.md) — draft odpowiedzi oraz niezależny draft zadania.
+- [Orkiestracja 43 cronów](cron-orchestration.md) — rytm dnia i pełny rejestr jobs.
+
+## Integracje i warstwy danych
+
+- [Integracja z portalem eMU](emu-workflow.md)
+- [Baza wiedzy: FTS5 + embeddings](knowledge-base.md)
+- [Stack technologiczny](tech-stack.md)
+- [Przykłady przepływów](../examples/)
+- [Diagram architektury SVG](../diagrams/architecture.svg)
+
+## Zakres publiczny
+
+Dokumentacja pokazuje wzorce, granice bezpieczeństwa i zanonimizowane przykłady. Nie zawiera wiadomości klientów, danych eMU, adresów e-mail, identyfikatorów rekordów ani sekretów.

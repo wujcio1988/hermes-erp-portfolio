@@ -44,14 +44,12 @@ System bazy wiedzy łączy dane z portalu eMU (tickety, wydarzenia, zadania, kom
 
 - Pobiera dane z eMU Portal (events, tasks, comments, knowledge articles)
 - Incremental — checkpoint `last_sync_timestamp` (uwaga: `--offset 0` resetuje checkpoint)
-- Batch processing — limit 500 rekordów, batch 20
-- Zapis do SQLite: `~/.hermes/data/emu/knowledge/emu-knowledge.db`
+- Domyślny limit przebiegu: 200 rekordów; stronicowanie API po 100
+- Zapis do prywatnego, lokalnego store SQLite
 
 ### 2. LLM Classification
 
-**Modele:**
-- Quality LLM: `gemma4:31b-cloud` (Ollama Cloud) — główny klasyfikator
-- Alternatywa: DeepSeek (przez MoA)
+**Model produkcyjny:** `deepseek-v4-flash`
 
 **Klasyfikacja:**
 - Kategoria problemu (konfiguracja, błąd, pytanie, wniosek)
@@ -116,15 +114,15 @@ Użytkownik zadaje pytanie przez Telegram → agent używa `emu-knowledge-query`
 |--------|---------------|
 | **NEVER distribute** | Baza eMU zawiera dane klientów (NIP, nazwy, problemy) — tylko do użytku wewnętrznego |
 | Read-only default | Zgoda użytkownika przed INSERT/UPDATE/DELETE/ALTER |
-| Backup przed zmianą | `cp emu-knowledge.db emu-knowledge.db.backup.$(date)` — 7 dni retencji |
+| Backup przed zmianą | Zweryfikowany backup logiczny przed operacją zapisu |
 | Separacja | eMU KB (prywatna) vs ERP KB (publiczna dokumentacja Comarch) |
 
 ## Backup
 
 - **Codzienny:** `db-daily-backup` cron — `45 4 * * *`
 - **Format:** SQLite dump
-- **Retencja:** 7 dni
-- **Lokacja:** `~/.hermes/backups/`
+- **Retencja:** 14 poprawnych przebiegów + 2 nieudane do diagnostyki
+- **Lokacja:** prywatny lokalny store backupów
 
 ## Metryki
 
@@ -134,5 +132,5 @@ Użytkownik zadaje pytanie przez Telegram → agent używa `emu-knowledge-query`
 | Sync frequency | co 15 minut |
 | Embedding frequency | co 3 godziny |
 | FTS5 rebuild | codziennie 6:00 |
-| Quality LLM | gemma4:31b-cloud (Ollama Cloud) |
-| Storage | SQLite (~/.hermes/data/emu/knowledge/) |
+| Quality LLM | deepseek-v4-flash |
+| Storage | prywatny SQLite store |

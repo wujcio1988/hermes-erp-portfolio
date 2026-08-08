@@ -1,248 +1,181 @@
-# Hermes Agent w ERP — Portfolio Case Study
+# Hermes Agent dla operacji ERP
 
-> Jak zbudowałem w pełni zautomatyzowany system operacyjny dla firmy wdrożeniowej ERP na bazie Hermes Agent — od obsługi poczty, przez integrację z systemem eMU, po bazę wiedzy z embeddings i automatyczne orkiestrowanie 40+ zadań cyklicznych.
+[![Live portfolio](https://img.shields.io/badge/live-GitHub%20Pages-91f2bc?style=flat-square&labelColor=07110f)](https://wujcio1988.github.io/hermes-erp-portfolio/)
+[![Active jobs](https://img.shields.io/badge/cron%20jobs-43-72dbe7?style=flat-square&labelColor=07110f)](docs/cron-orchestration.md)
+[![Safety](https://img.shields.io/badge/execution-human%20approved-f3b86b?style=flat-square&labelColor=07110f)](docs/full-operational-workflow.md#safety-gates)
+[![License](https://img.shields.io/badge/license-MIT-ad9cff?style=flat-square&labelColor=07110f)](LICENSE)
 
-**Autor:** Artur Kozłowski  
-**GitHub:** [wujcio1988](https://github.com/wujcio1988)  
-**Stack:** Hermes Agent (Nous Research) · WSL2 · Telegram Gateway · eMU ERP · Comarch ERP Optima · SQLite · Ollama · Mixture of Agents
+**[Otwórz interaktywne portfolio →](https://wujcio1988.github.io/hermes-erp-portfolio/)**
 
----
+To case study mojego systemu operacyjnego zbudowanego na Hermes Agent. System łączy pocztę firmową, portal eMU, bazę wiedzy, Telegram Mini Apps, Kanban i osobny profil `tech-worker` do analiz SQL/ERP.
 
-## 📋 Spis treści
+Nie jest to demonstracyjny chatbot. Workflow działa produkcyjnie: rozpoznaje sygnały, przygotowuje drafty, pokazuje decyzje w Telegramie, deleguje złożone sprawy i sprawdza trwały raport specjalisty.
 
-- [Opis projektu](#opis-projektu)
-- [Problem biznesowy](#problem-biznesowy)
-- [Architektura](#architektura)
-- [Kluczowe workflowy](#kluczowe-workflowy)
-- [Stack technologiczny](#stack-technologiczny)
-- [Metryki i rezultaty](#metryki-i-rezultaty)
-- [Dokumentacja szczegółowa](#dokumentacja-szczegółowa)
-- [English summary](#english-summary)
+![Architektura Hermes Agent dla ERP](assets/img/system-architecture.svg)
 
----
+## Co działa
 
-## Opis projektu
+### Drafty odpowiedzi e-mail
 
-System operacyjny zbudowany na **Hermes Agent** — open-source'owym frameworku AI agent od Nous Research — który automatyzuje codzienne operacje firmy wdrożeniowej ERP (Comarch ERP Optima / eMU). Agent działa jako asystent operacyjny dostępny przez Telegram, z pełnym dostępem do systemu plików, bazy danych, poczty elektronicznej i portalu eMU.
+Himalaya pobiera INBOX oraz Sent. Hermes łączy wątek, załączniki, eMU i lokalną bazę wiedzy, a potem przygotowuje odpowiedź. Telegram Mini App pokazuje treść i kontekst. SMTP uruchamia dopiero moja akceptacja.
 
-### Co robi system
+```text
+IMAP → strict fetch → thread + Sent + KB → draft state
+     → Telegram Mini App → moja decyzja → Reply-All SMTP
+```
 
-| Obszar | Funkcjonalność |
-|--------|---------------|
-| **Poczta elektroniczna** | Automatyczne pobieranie, analiza, kategoryzacja i generowanie draftów odpowiedzi na maile od klientów — z akceptacją przez Telegram Mini App |
-| **Portal eMU** | Synchronizacja wydarzeń, zadań serwisowych, komentarzy; alerty o zmianach; read-only dostęp do danych klientów |
-| **Baza wiedzy** | SQLite + LLM classification + vector embeddings (nomic-embed-text) + FTS5 full-text search — automatyczna synchronizacja z eMU co 15 minut |
-| **Orkiestracja** | 40+ cron jobs zarządzających synchronizacją, alertami, briefingami, backupami i health-checkami |
-| **Multi-profil** | Trzy niezależne profile Hermes: orkiestrator (Telegram), tech-worker (SQL/ERP), API/docs |
-| **Mixture of Agents** | MoA z presetami balanced/code/premium — dynamiczny dobór modeli LLM do typu zadania |
+### Drafty zadań i wydarzeń
 
----
+Wiadomość lub przypisane zadanie eMU może wymagać czegoś więcej niż odpowiedzi. Osobny scanner tworzy kanoniczną propozycję w SQLite. Decision Hub pozwala wybrać:
 
-## Problem biznesowy
+- draft odpowiedzi,
+- propozycję zadania eMU,
+- propozycję wydarzenia,
+- przekazanie sprawy technicznej do `tech-worker`,
+- pominięcie albo odrzucenie.
 
-Firma wdrożeniowa ERP obsługuje dziesiątki klientów jednocześnie. Codziennie napływają:
+Propozycja nie jest wykonaniem. Write do eMU ma osobny handler i osobną zgodę.
 
-- **Maile od klientów** z problemami, zapytaniami, wnioskami — każdy wymaga analizy, sprawdzenia w systemie, znalezienia rozwiązania i odpowiedzi
-- **Zmiany w portalu eMU** — nowe wydarzenia, zadania, komentarze, zmiany statusów — które trzeba monitorować
-- **Zapytania do bazy wiedzy** — klienci pytają o te same problemy wielokrotnie, a wiedza jest rozproszona w ticketach, dokumentacji i głowach konsultantów
-- **Raporty i analizy SQL** — zapytania do Comarch ERP Optima, które wymagają znajomości schematu bazy (CDN_MIETEX)
+### Handoff do tech-worker
 
-**Ręczna obsługa tego** oznacza godziny dziennie na rutynowe czynności: czytanie maili, przeszukiwanie historii, sprawdzanie kalendarza, pisanie odpowiedzi. Czas reakcji rośnie, a wiedza nie jest systematyzowana.
+Dla spraw SQL, Comarch ERP Optima, BI, integracji i wydruków orkiestrator przygotowuje pełną kartę Kanban. Zawiera źródło, komentarze, załączniki, zadania powiązane, skille, zasady testów i wymagany format raportu.
 
----
+```text
+proposal → filtr techniczny → Kanban + durable workspace
+         → tech-worker → REPORT.md + artefakty
+         → review orkiestratora → prywatny raport e-mail
+```
+
+`tech-worker` nie ma prawa zmieniać produkcji, pisać do eMU ani kontaktować się z klientem. Status `done` nie wystarcza. Orkiestrator sprawdza raport, pliki i dowody testów.
+
+### eMU, komentarze i alerty
+
+Skanery obserwują zadania, wydarzenia, anulowania i nowe komentarze. Zamiast surowego logu dostaję kartę z kontekstem oraz czterema decyzjami: załatwione, jutro, nie dotyczy, odpowiedz.
+
+### Baza wiedzy
+
+Prywatny SQLite przechowuje zsynchronizowane zgłoszenia, komentarze i rozwiązania. Retrieval łączy FTS5 z embeddings `nomic-embed-text` 768D. Wiedza wraca do kolejnych draftów i analiz.
+
+### 43 aktywne automatyzacje
+
+Cron control plane prowadzi synchronizację, drafty, proposals, routing, review, briefingi, backupy i health checks. Najważniejsze jobs są przesunięte minutowo:
+
+```text
+:01 eMU task scan      :05 proposal notifier
+:03 email task scan    :07 tech-worker router
+:04 dual-read check    :12 orchestrator review
+                        :14 pipeline watchdog
+```
+
+Pełny wykaz: [docs/cron-orchestration.md](docs/cron-orchestration.md).
+
+## Telegram Mini Apps
+
+Portfolio pokazuje trzy rzeczywiste typy interfejsu:
+
+1. **Email draft** — treść odpowiedzi, kontekst, załączniki, Wyślij/Pomiń.
+2. **Proposal / Decision Hub** — źródło, confidence, plan zadania i routing.
+3. **eMU notification** — komentarz, ryzyka, powiązania i akcje operacyjne.
+
+Generator tworzy responsywny HTML z JSON. Prywatny Artifact Server działa w WSL, a Tailscale Serve udostępnia kartę Telegramowi po HTTPS. Callback waliduje allowlistę akcji i aktualny lifecycle.
 
 ## Architektura
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Telegram Gateway                          │
-│                   (interfejs użytkownika)                        │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────────────┐
-│                     Hermes Agent (WSL2)                          │
-│                                                                  │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────┐    │
-│  │ Profile:  │  │ Profile:  │  │ Profile:  │  │  MoA Presets │    │
-│  │ default   │  │ tech-    │  │ optima_   │  │ balanced     │    │
-│  │ (orkiest. │  │ worker   │  │ api       │  │ code         │    │
-│  │  + TG)    │  │ (SQL/ERP)│  │ (docs)    │  │ premium      │    │
-│  └─────┬────┘  └─────┬────┘  └──────────┘  └──────────────┘    │
-│        │              │                                           │
-│  ┌─────▼──────────────▼────────────────────────────────────┐    │
-│  │                    Cron Scheduler                        │    │
-│  │              (40+ zautomatyzowanych jobs)                │    │
-│  └─────┬──────────┬──────────┬──────────┬───────────────────┘    │
-│        │          │          │          │                         │
-│  ┌─────▼────┐ ┌──▼──────┐ ┌─▼────────┐ ┌▼──────────────┐        │
-│  │  Email    │ │  eMU    │ │ Knowledge│ │  ERP Vault    │        │
-│  │ Pipeline  │ │ Portal  │ │ Base     │ │  (SQL/Optima) │        │
-│  │           │ │         │ │          │ │               │        │
-│  │himalaya   │ │Playwr. │ │ SQLite   │ │ MSSQL         │        │
-│  │SMTP       │ │REST API│ │ nomic    │ │ CDN_MIETEX    │        │
-│  │Mini Apps  │ │        │ │ FTS5     │ │               │        │
-│  └───────────┘ └────────┘ └──────────┘ └───────────────┘        │
-└──────────────────────────────────────────────────────────────────┘
-```
+| Warstwa | Technologia | Odpowiedzialność |
+|---|---|---|
+| orkiestrator | Hermes Agent | klasyfikacja, kontekst, routing, kontrola wyniku |
+| interfejs | Telegram Gateway + Mini Apps | decyzje mobilne i briefingi |
+| poczta | Himalaya | IMAP, Sent, SMTP, Reply-All |
+| ERP portal | eMU + Playwright | zadania, wydarzenia, komentarze, załączniki |
+| wiedza | SQLite, FTS5, embeddings | retrieval i historia rozwiązań |
+| praca specjalisty | Kanban + durable workspace | assignment, leasing, raporty i artefakty |
+| dane ERP | MSSQL / sqlcmd | schemat i weryfikacja na bazach testowych |
+| host | WSL2 + Windows + Tailscale | usługi, przeglądarka i bezpieczny transport |
 
-Szczegóły: [docs/architecture.md](docs/architecture.md)
+## Safety gates
 
----
+| Operacja | Blokada |
+|---|---|
+| wysłanie e-maila | jawna akceptacja draftu |
+| write do eMU | preview i osobna zgoda |
+| zadanie dla specjalisty | Decision Hub + idempotency key |
+| DDL/DML | tylko baza testowa, stan przed/po i rollback |
+| wynik tech-worker | wymagany REPORT.md, artefakty i review |
+| brak zdarzeń | `[SILENT]`, bez komunikatu „wszystko OK” |
 
-## Kluczowe workflowy
+## Dokumentacja
 
-### 1. Pipeline poczty elektronicznej
-
-```
-IMAP (himalaya)
-  → Pobranie nowych maili
-  → Analiza treści (LLM)
-  → Kontekst: eMU kalendarz + baza wiedzy + Optima SQL
-  → Generowanie draftu odpowiedzi
-  → Telegram Mini App (HTML artifact)
-  → Akceptacja: /draft-ok_<id> lub /draft-skip_<id>
-  → Wysyłka SMTP (HTML, Reply-All, podpis firmowy)
-```
-
-- Cron: co 60 min, 8:10–15:10, pn–pt
-- Mini App: responsywny HTML z motywem Telegram, przyciski decyzyjne
-- State management: `pending_drafts.json` — zapobiega regeneracji zaakceptowanych draftów
-- Bezpieczeństwo: agent **nigdy** nie wysyła maila samodzielnie — zawsze wymaga akceptacji
-
-Szczegóły: [docs/email-pipeline.md](docs/email-pipeline.md) · [Przykład](examples/email-draft-flow.md)
-
-### 2. Integracja z portalem eMU
-
-```
-eMU Portal (Playwright + REST API)
-  → Logowanie sesji (zarządzanie wygasaniem)
-  → Synchronizacja wydarzeń (incremental sync)
-  → Odczyt zadań serwisowych i komentarzy
-  → Alerty o zmianach (mid-day, cancellations)
-  → Read-only dostęp do danych klientów
-  → Powiązania dwukierunkowe: wydarzenia ↔ zadania
-```
-
-- 15+ dedykowanych skilli Hermes
-- Incremental sync z checkpointami
-- Alerty: anulowanie wydarzeń, zmiany statusu, nowe komentarze
-- Select2 dropdown automation przez jQuery
-
-Szczegóły: [docs/emu-workflow.md](docs/emu-workflow.md) · [Przykład](examples/emu-event-sync.md)
-
-### 3. Baza wiedzy
-
-```
-eMU Portal
-  → Pełny sync (emu_kb_full_sync.py)
-  → LLM classification (gemma4:31b-cloud / DeepSeek)
-  → Vector embeddings (nomic-embed-text, 768D)
-  → SQLite store + FTS5 index
-  → Query API (emu_kb_api.py)
-  → Telegram: zapytania natural-language → SQL → odpowiedź
-```
-
-- Cron: pełny sync co 15 min, embeddings co 3h
-- Embedding model: `nomic-embed-text` (768 wymiarów)
-- Quality LLM: `gemma4:31b-cloud` (Ollama Cloud)
-- Backup: codzienny dump SQLite
-
-Szczagóły: [docs/knowledge-base.md](docs/knowledge-base.md) · [Przykład](examples/kb-query.md)
-
-### 4. Orkiestracja cron
-
-40+ zautomatyzowanych zadań pogrupowanych w kategorie:
-
-| Kategoria | Liczba | Przykłady |
-|-----------|--------|-----------|
-| eMU sync & monitoring | 14 | Events sync, cancellation check, mid-day alert, comment scan |
-| Email pipeline | 4 | Draft generator, email alert, email-to-task scan, sent feedback |
-| Knowledge base | 5 | Full sync, embeddings, progress report, weekly report, FTS5 rebuild |
-| Briefingi & raporty | 6 | Morning briefing, evening reminder, weekly report, weekly planning |
-| Infrastructure | 8 | DB backup, health checks, pipeline watchdog, hindsight backup |
-| Proposals | 4 | Notifier, deep analyzer, store health, router |
-| ERP vault | 2 | Git pull, Comarch monitoring |
-
-Szczegóły: [docs/cron-orchestration.md](docs/cron-orchestration.md)
-
----
-
-## Stack technologiczny
-
-| Warstwa | Technologia |
-|---------|------------|
-| **AI Agent** | Hermes Agent (Nous Research) — open-source, Python |
-| **LLM Orchestration** | Mixture of Agents (MoA) — DeepSeek, Kimi, Qwen, GLM, Grok |
-| **Runtime** | WSL2 (Ubuntu) na Windows |
-| **Gateway** | Telegram Bot API |
-| **Email** | himalaya CLI (IMAP/SMTP), MIME HTML |
-| **eMU Portal** | Playwright (browser automation), REST API |
-| **ERP** | Microsoft SQL Server (MSSQL), sqlcmd z WSL |
-| **Baza wiedzy** | SQLite, FTS5, nomic-embed-text (Ollama) |
-| **Memory** | Hindsight (vector memory), built-in persistent memory |
-| **Mini Apps** | Telegram Web Apps (HTML artifacts) |
-| **MCP** | Windows MCP (desktop automation), native MCP client |
-| **Scheduling** | Hermes Cron (cron expressions + intervals) |
-| **Profiles** | 3 niezależne instancje Hermes z izolowanym state |
-
-Szczegóły: [docs/tech-stack.md](docs/tech-stack.md)
-
----
-
-## Metryki i rezultaty
-
-| Metryka | Wartość |
-|---------|---------|
-| Zautomatyzowanych cron jobs | 40+ |
-| Dedykowanych skilli Hermes | 60+ (15+ eMU, 4+ ERP, 2+ email, pozostałe devops/research) |
-| Profilów Hermes | 3 (default, tech-worker, optima_api) |
-| Częstotliwość sync bazy wiedzy | co 15 minut |
-| Częstotliwość sync eMU | co 15 minut (incremental) + poranny + wieczorny |
-| Pipeline email | co 60 min (8–15, pn–pt) |
-| Modele LLM w MoA | 5+ (DeepSeek, Kimi, Qwen, GLM, Grok) |
-| Embedding dimensions | 768 (nomic-embed-text) |
-| Platforma dostępu | Telegram (24/7 z telefonu) |
-
----
-
-## Dokumentacja szczegółowa
-
-- [Architektura systemu](docs/architecture.md)
-- [Pipeline poczty elektronicznej](docs/email-pipeline.md)
-- [Integracja z eMU](docs/emu-workflow.md)
+- [Pełny workflow operacyjny](docs/full-operational-workflow.md)
+- [Pipeline poczty](docs/email-pipeline.md)
+- [Workflow eMU](docs/emu-workflow.md)
 - [Baza wiedzy](docs/knowledge-base.md)
-- [Orkiestracja cron](docs/cron-orchestration.md)
-- [Stack technologiczny](docs/tech-stack.md)
+- [43 jobs i rytm dnia](docs/cron-orchestration.md)
+- [Stack techniczny](docs/tech-stack.md)
+- [Przykład: draft e-mail](examples/email-draft-flow.md)
+- [Przykład: sync wydarzeń eMU](examples/emu-event-sync.md)
+- [Przykład: zapytanie do KB](examples/kb-query.md)
 
-### Przykłady przepływów
+## Struktura repo
 
-- [Flow draftu maila](examples/email-draft-flow.md)
-- [Synchronizacja wydarzeń eMU](examples/emu-event-sync.md)
-- [Zapytanie do bazy wiedzy](examples/kb-query.md)
+```text
+.
+├── index.html                       # interaktywna strona portfolio
+├── assets/
+│   ├── css/styles.css               # własny system wizualny
+│   ├── js/app.js                    # workflow tabs + cron explorer
+│   └── img/                         # diagram i social card
+├── docs/
+│   ├── full-operational-workflow.md # email/eMU → decyzja → tech-worker
+│   ├── email-pipeline.md
+│   ├── emu-workflow.md
+│   ├── knowledge-base.md
+│   └── cron-orchestration.md
+├── examples/                        # zanonimizowane scenariusze
+├── tests/site.test.mjs              # test struktury, SEO i dostępności
+└── scripts/build.mjs                # sprawdzalny build do dist/
+```
 
----
+## Uruchomienie lokalne
 
-## English Summary
+Wymagany jest Node.js 20+.
 
-This portfolio showcases a fully automated operational system built on **Hermes Agent** (by Nous Research) for an ERP implementation company. The system automates:
+```bash
+npm test
+npm run build
+npm start
+```
 
-1. **Email handling** — IMAP fetch → LLM analysis → draft generation → Telegram Mini App approval → SMTP send
-2. **eMU portal integration** — event/task sync, comment monitoring, cancellation alerts, read-only customer data access via Playwright + REST API
-3. **Knowledge base** — SQLite + LLM classification + vector embeddings (nomic-embed-text, 768D) + FTS5 full-text search, synced every 15 minutes
-4. **Cron orchestration** — 40+ scheduled jobs managing syncs, alerts, briefings, backups, and health checks
-5. **Multi-profile architecture** — 3 isolated Hermes instances (orchestrator, tech-worker, API/docs)
-6. **Mixture of Agents** — dynamic LLM selection across 5+ models (DeepSeek, Kimi, Qwen, GLM, Grok)
+Strona będzie dostępna pod `http://localhost:4173`. Build najpierw uruchamia testy, a następnie kopiuje produkcyjne zasoby do `dist/`.
 
-**Tech stack:** Hermes Agent · WSL2 · Telegram Gateway · SQLite · Ollama · Playwright · MSSQL · himalaya CLI · MCP
+## Co zostało zanonimizowane
 
----
+Repo nie zawiera:
+
+- danych i nazw klientów,
+- adresów e-mail,
+- treści prywatnej bazy wiedzy,
+- komentarzy i załączników z eMU,
+- tokenów, haseł ani parametrów połączeń,
+- produkcyjnych promptów zawierających dane operacyjne.
+
+Mockupy Mini Apps używają danych syntetycznych. Architektura, lifecycle i harmonogramy odpowiadają realnemu systemowi.
+
+## English summary
+
+I designed and implemented a controlled operating system on top of Hermes Agent. It connects business email, the eMU service portal, Telegram Mini Apps, a hybrid knowledge base and a dedicated technical worker.
+
+The system creates reply drafts, turns email/eMU signals into action proposals, routes approved technical work through Kanban and durable workspaces, and verifies the worker's `REPORT.md` plus test artifacts before presenting a result. Forty-three active scheduled jobs handle synchronization, monitoring, briefings, backups and knowledge enrichment.
+
+Execution is proposal-first and read-only by default. Email delivery, eMU writes and production changes require explicit human approval.
+
+## Autor
+
+**Artur Kozłowski**<br>
+Konsultant ERP · projektant workflowów AI · praktyk automatyzacji
+
+- [GitHub](https://github.com/wujcio1988)
+- [Live portfolio](https://wujcio1988.github.io/hermes-erp-portfolio/)
 
 ## Licencja
 
-MIT — dokumentacja tego repo może być używana jako referencja i inspiracja.  
-Hermes Agent: [github.com/NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) (MIT)
-
-## O autorze
-
-**Artur Kozłowski** — konsultant ERP (Comarch ERP Optima / eMU), automatyzujący codzienne operacje przez AI agents.  
-GitHub: [wujcio1988](https://github.com/wujcio1988)
+Kod i dokumentacja: [MIT](LICENSE). Dane operacyjne systemu pozostają prywatne.

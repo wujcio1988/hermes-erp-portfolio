@@ -57,7 +57,7 @@ eMU to system ERP/web portal firmy Comarch używany do zarządzania klientami, w
 
 - **Playwright** otwiera portal eMU, loguje się, przechowuje cookies
 - Detekcja wygasania sesji — automatyczne re-login
-- Credentials: `dotenv_values()` z `~/.hermes/.env.emu` (nie `os.getenv`, nie hardkod)
+- Credentials: lokalny credential store poza repo i logami
 - Po każdej zatwierdzonej zmianie: komentarz admin `=== Czynności administracyjne ===`
 
 ### 2. Synchronizacja wydarzeń (Incremental Sync)
@@ -69,13 +69,13 @@ eMU /events endpoint
   → Update local SQLite cache
   → Emit alerts for:
       - New events
-      - Status changes (35→Przyjęte, 34→W realizacji, 42→Spotkanie potwierdzone, 37→Zakończone, 39→Odwołane)
+      - Zmiany statusu interpretowane przez mapowanie wdrożeniowe
       - Cancellations
   → Advance checkpoint
 ```
 
 **Cron jobs:**
-- `eMU Events Incremental Sync` — codziennie 20:00 (pełny sync)
+- `eMU Events Incremental Sync` — codziennie 20:00 (sync przyrostowy)
 - `eMU Events Morning Sync` — 6:45 pn–pt (poranny sync)
 - `eMU Cancellation Check` — 8:30 pn–pt (sprawdzenie anulowanych)
 - `eMU Mid-Day Change Alert` — 12:15 pn–pt (alerty zmian w ciągu dnia)
@@ -87,7 +87,7 @@ Domyślnie wszystkie operacje na eMU są **read-only**. Zapis (create/edit/statu
 **Dostępne dane:**
 - Wydarzenia (events) — kalendarz, statusy, uczestnicy
 - Zadania serwisowe (tasks) — opisy, statusy, komentarze
-- Klienci — dane kontaktowe, NIP, konfiguracja
+- Klienci — kontrolowany kontekst identyfikacyjny i konfiguracyjny
 - Komentarze — historia komunikacji
 
 ### 4. Alerty
@@ -95,7 +95,7 @@ Domyślnie wszystkie operacje na eMU są **read-only**. Zapis (create/edit/statu
 | Alert | Trigger | Dostawa |
 |-------|---------|---------|
 | Mid-Day Change Alert | Zmiana statusu wydarzenia w ciągu dnia | Telegram |
-| Cancellation Alert | Anulowanie wydarzenia (status 39) | Telegram |
+| Cancellation Alert | Anulowanie wydarzenia | Telegram |
 | Comment Notification | Nowy komentarz w zadaniu/wydarzeniu | Telegram |
 | Comment Reminder | Przypomnienie o nieodpowiedzianych komentarzach | Telegram |
 
@@ -103,7 +103,7 @@ Domyślnie wszystkie operacje na eMU są **read-only**. Zapis (create/edit/statu
 
 Identyfikacja klienta z treści maila przychodzącego:
 
-- Ekstrakcja z stopki maila: nazwa firmy, NIP, telefon
+- Ekstrakcja minimalnych identyfikatorów firmowych ze stopki
 - Dopasowanie do bazy klientów w eMU
 - Kontekst dla pipeline email — agent wie, od jakiego klienta jest mail
 
@@ -119,7 +119,7 @@ eMU używa biblioteki Select2 dla dropdownów. Standardowa automatyzacja Playwri
 
 | Job | Schedule | Opis |
 |-----|----------|------|
-| `eMU Events Incremental Sync` | `0 20 * * *` | Pełny sync wydarzeń |
+| `eMU Events Incremental Sync` | `0 20 * * *` | Przyrostowy sync wydarzeń |
 | `eMU Events Morning Sync` | `45 6 * * 1-5` | Poranny sync |
 | `eMU Cancellation Check` | `30 8 * * 1-5` | Sprawdzenie anulowanych |
 | `eMU Mid-Day Change Alert` | `15 12 * * 1-5` | Alerty zmian |
@@ -138,14 +138,6 @@ eMU używa biblioteki Select2 dla dropdownów. Standardowa automatyzacja Playwri
 | `eMU Changelog Monitor (czw)` | `5 8 * * 4` | Monitor changelog (czwartek) |
 | `customer-fingerprint-weekly-monitor` | `20 9 * * 1` | Tygodniowy monitor fingerprint |
 
-## Statusy eMU (Quick Reference)
+## Statusy eMU
 
-| Kod | Status |
-|-----|--------|
-| 35 | Przyjęte |
-| 34 | W realizacji |
-| 42 | Spotkanie potwierdzone |
-| 37 | Zakończone |
-| 39 | Odwołane |
-
-Terminarz domyślny: Serwis
+Mapowanie kodów statusów jest konfiguracją wdrożeniową i nie jest publikowane. Warstwa alertów operuje na znaczeniu statusu — np. przyjęte, w realizacji, zakończone lub odwołane — oraz zachowuje surowy kod wyłącznie w prywatnym stanie audytowym.

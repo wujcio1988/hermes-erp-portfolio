@@ -1,112 +1,112 @@
-# Przykład: Synchronizacja wydarzeń eMU
+# Przykład: wykrycie anulowanego wydarzenia eMU
+
+> Wszystkie identyfikatory, osoby, daty i treści poniżej są syntetyczne. Przykład pokazuje mechanikę, nie dane produkcyjne.
 
 ## Scenariusz
 
-Klient anuluje spotkanie w portalu eMU. System wykrywa zmianę statusu, wysyła alert na Telegram i aktualizuje lokalny cache.
+Użytkownik anuluje spotkanie w portalu eMU. System wykrywa zmianę, porównuje ją z lokalnym snapshotem i przygotowuje prywatny alert operacyjny.
 
 ## Krok po kroku
 
-### 1. Wydarzenie istnieje w eMU
+### 1. Stan bazowy
 
+```text
+Wydarzenie: EXAMPLE-001
+Tytuł: Konsultacja wdrożeniowa
+Termin: 2026-01-15 10:00–11:00
+Status: CONFIRMED
+Uczestnicy: Konsultant A, Konsultant B
 ```
-Wydarzenie #181087
-  Tytuł: Spotkanie z klientem — wdrożenie BI
-  Data: 2026-08-12 08:00-11:00
-  Status: 42 (Spotkanie potwierdzone)
-  Uczestnicy: Artur Kozłowski, Krzysztof Szczot
-```
 
-### 2. Klient anuluje spotkanie w eMU Portal
+### 2. Zmiana w portalu
 
-Status zmienia się z 42 → 39 (Odwołane).
+Status przechodzi z `CONFIRMED` do `CANCELLED`.
 
-### 3. Cron wykrywa zmianę
+### 3. Scanner wykrywa różnicę
 
-```
+```text
 Cron: eMU Cancellation Check (30 8 * * 1-5)
-  → emu_events_incremental_sync.py
-  → Checkpoint: last_sync = 2026-08-08T06:45:00
-  → Fetch: /events?modified_since=2026-08-08T06:45:00
-  → Znaleziono zmianę: event #181087, status 42 → 39
+  → odczyt checkpointu
+  → pobranie rekordów zmienionych od checkpointu
+  → porównanie z lokalnym snapshotem
+  → wykrycie: EXAMPLE-001, CONFIRMED → CANCELLED
 ```
 
-### 4. Alert na Telegram
+### 4. Prywatny alert
 
-```
+```text
 ┌──────────────────────────────────────┐
-│  ⚠️ ANULOWANE WYDARZENIE              │
+│  ANULOWANE WYDARZENIE                │
 │                                      │
-│  Wydarzenie: #181087                 │
-│  Tytuł: Spotkanie z klientem — BI    │
-│  Data: 2026-08-12 08:00-11:00        │
-│  Status: 42 → 39 (Odwołane)           │
-│  Uczestnicy: Artur K., Krzysztof S.  │
+│  ID: EXAMPLE-001                     │
+│  Tytuł: Konsultacja wdrożeniowa      │
+│  Status: CONFIRMED → CANCELLED       │
+│  Uczestnicy: 2                       │
 │                                      │
-│  Zmiana wykryta: 2026-08-08 08:30    │
+│  [Otwórz eMU]  [Załatwione]          │
 └──────────────────────────────────────┘
 ```
 
-### 5. Aktualizacja lokalnego cache
+Alert zawiera bezpośredni link do rekordu, ale publiczny przykład celowo go nie pokazuje.
+
+### 5. Aktualizacja lokalnego snapshotu
 
 ```sql
 UPDATE emu_events
-SET status = 39,
-    modified_at = '2026-08-08T08:30:00'
-WHERE event_id = 181087;
+SET status = :cancelled_status,
+    modified_at = :modified_at
+WHERE event_id = :event_id;
 ```
+
+Zapytanie ilustruje kontrakt danych. Wartości są wiązane parametrami, nie konkatenowane w SQL.
 
 ### 6. Reakcja orkiestratora
 
-Agent analizuje konsekwencje:
+Agent sprawdza konsekwencje:
 
-- Czy są inne wydarzenia powiązane? (event-task relations)
-- Czy trzeba powiadomić uczestników?
-- Czy zwolniony termin można wykorzystać dla innych zadań?
+- czy istnieją zadania lub wydarzenia powiązane,
+- czy trzeba przygotować komunikację,
+- czy zwolniony termin wpływa na plan dnia,
+- czy zmiana wymaga tylko potwierdzenia, czy decyzji.
 
-```
-Agent: Wydarzenie #181087 zostało anulowane.
-  → Powiązane zadania: brak
-  → Uczestnicy: Artur (Ty), Krzysztof Szczot
-  → Zwolniony termin: 2026-08-12 08:00-11:00
-  → Sugestia: Przenieść inne spotkania z listy oczekujących?
-```
-
-## Cron jobs zaangażowane
-
-| Job | Kiedy | Rola w tym flow |
-|-----|-------|-----------------|
-| `eMU Events Morning Sync` | 6:45 pn–pt | Pobiera aktualny stan wydarzeń |
-| `eMU Cancellation Check` | 8:30 pn–pt | Wykrywa anulowane wydarzenia |
-| `eMU Mid-Day Change Alert` | 12:15 pn–pt | Wykrywa zmiany w ciągu dnia |
-| `eMU Events Incremental Sync` | 20:00 | Pełny sync końca dnia |
-
-## Incremental Sync — mechanizm
-
-```
-┌─────────────────────────────────────────────┐
-│  Checkpoint: last_sync_timestamp             │
-│  (zapisany w bazie SQLite)                   │
-│                                              │
-│  1. Read checkpoint                          │
-│  2. Fetch: /events?modified_since=<checkpoint>│
-│  3. For each changed event:                  │
-│     a. Compare with local cache              │
-│     b. Detect status changes                 │
-│     c. Emit alert if needed                  │
-│     d. Update local cache                    │
-│  4. Advance checkpoint to max(modified_at)   │
-│  5. Commit                                   │
-└─────────────────────────────────────────────┘
+```text
+Wydarzenie EXAMPLE-001 zostało anulowane.
+Powiązane zadania: brak
+Wpływ na dzień: zwolniony termin
+Proponowana akcja: potwierdź / odłóż / otwórz w eMU
 ```
 
-**Uwaga:** `--offset 0` resetuje checkpoint — używane tylko przy full resync.
+## Jobs zaangażowane w ten flow
 
-## Statusy eMU
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `eMU Events Morning Sync` | 06:45 pn–pt | buduje poranny snapshot wydarzeń |
+| `eMU Cancellation Check` | 08:30 pn–pt | wykrywa anulowania |
+| `eMU Mid-Day Change Alert` | 12:15 pn–pt | wykrywa ważne zmiany w ciągu dnia |
+| `eMU Events Incremental Sync` | 20:00 codziennie | domyka dzienny przyrost |
 
-| Kod | Status | Reakcja systemu |
-|-----|--------|-----------------|
-| 35 | Przyjęte | Log, brak alertu |
-| 34 | W realizacji | Log, brak alertu |
-| 42 | Spotkanie potwierdzone | Log, brak alertu |
-| 37 | Zakończone | Log, aktualizacja cache |
-| 39 | Odwołane | **Alert Telegram** |
+## Mechanizm checkpointu
+
+```text
+checkpoint: last_sync_timestamp
+
+1. Read checkpoint
+2. Fetch records modified since checkpoint
+3. For each changed event:
+   a. compare with local snapshot
+   b. detect meaningful status changes
+   c. emit an alert only if needed
+   d. update local snapshot
+4. Advance checkpoint to max(modified_at)
+5. Commit
+```
+
+Reset checkpointu jest operacją serwisową przeznaczoną wyłącznie do kontrolowanego pełnego resyncu. Zwykłe uruchomienie zawsze kontynuuje od ostatniego potwierdzonego punktu.
+
+## Guardrails
+
+- odczyt i porównanie nie modyfikują rekordu w portalu,
+- alert trafia wyłącznie do prywatnego kanału operatora,
+- duplikat tej samej zmiany nie tworzy kolejnego alertu,
+- checkpoint przechodzi do przodu dopiero po poprawnym zapisie lokalnego stanu,
+- mapowanie statusów jest konfiguracją wdrożenia i nie jest publikowane w repo.

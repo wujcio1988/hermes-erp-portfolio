@@ -1,41 +1,87 @@
-# Hermes ERP Portfolio
+# Rozwój i weryfikacja portfolio
 
-## Dependencies
-None — documentation-only repository. GitHub Pages with Jekyll renders markdown automatically.
+Repozytorium zawiera statyczną stronę HTML/CSS/JS oraz techniczną dokumentację Markdown. GitHub Pages publikuje zawartość katalogu głównego bez Jekylla (`.nojekyll`).
 
-## Build
-No build step required. Push to `main` branch — GitHub Pages auto-deploys.
+## Wymagania
 
-## Local preview (optional)
+- Node.js 20 lub nowszy,
+- npm,
+- Python 3 do lokalnego serwera,
+- opcjonalnie Python Playwright do wizualnego QA.
+
+## Podstawowa weryfikacja
+
 ```bash
-# Install Jekyll (requires Ruby)
-gem install jekyll jekyll-theme-cayman jemoji
-
-# Serve locally
-cd hermes-erp-portfolio
-jekyll serve --livereload
-# → http://localhost:4000
+npm test
+npm run build
 ```
 
-## Structure
+`npm test` sprawdza strukturę strony, SEO, wymagane workflowy, interakcje zdefiniowane w JS, mobile CSS i pliki publikacji.
+
+`npm run build`:
+
+1. uruchamia testy,
+2. czyści `dist/`,
+3. kopiuje publiczne pliki,
+4. potwierdza obecność kluczowych artefaktów.
+
+## Lokalny podgląd
+
+```bash
+npm start
+# http://localhost:4173
 ```
+
+## Wizualne QA
+
+Po zainstalowaniu Python Playwright i przeglądarki Chromium:
+
+```bash
+python3 scripts/visual_qa.py
+```
+
+Harness sprawdza:
+
+- desktop i mobile,
+- brak poziomego overflow,
+- błędy konsoli,
+- zakładki workflowów,
+- filtrowanie i wyszukiwanie cronów,
+- dialog wersji angielskiej,
+- mobilną nawigację,
+- WCAG 2.1 AA przez axe-core.
+
+Zrzuty trafiają do ignorowanego katalogu `.qa/`.
+
+## Publikacja
+
+GitHub Pages publikuje branch `main` z katalogu `/`.
+
+Przed pushem:
+
+```bash
+npm run build
+git diff --check
+git status --short
+```
+
+Repo nie zawiera danych klientów, konfiguracji produkcyjnych, baz SQLite ani poświadczeń. Wszystkie przykłady muszą pozostać syntetyczne.
+
+## Struktura
+
+```text
 hermes-erp-portfolio/
-├── README.md              ← Main case study (rendered as index)
-├── index.md               ← Custom index with architecture diagram
-├── _config.yml            ← Jekyll config (theme: cayman)
-├── Gemfile                ← Ruby dependencies (none needed)
-├── docs/                  ← Detailed documentation
-│   ├── architecture.md
-│   ├── email-pipeline.md
-│   ├── emu-workflow.md
-│   ├── knowledge-base.md
-│   ├── cron-orchestration.md
-│   └── tech-stack.md
-├── examples/              ← Workflow examples
-│   ├── email-draft-flow.md
-│   ├── emu-event-sync.md
-│   └── kb-query.md
-├── diagrams/
-│   └── architecture.svg   ← Visual architecture diagram
-└── LICENSE                ← MIT
+├── index.html                         # publiczna wizytówka
+├── assets/
+│   ├── css/styles.css                 # system wizualny
+│   ├── js/app.js                      # interakcje + katalog cronów
+│   └── img/                           # diagram i social card
+├── docs/                              # proof layer i dokumentacja
+├── examples/                          # zanonimizowane scenariusze
+├── diagrams/architecture.svg          # diagram do README
+├── tests/site.test.mjs                # testy statyczne
+├── scripts/build.mjs                  # deterministyczny build
+├── scripts/visual_qa.py               # opcjonalny browser QA
+├── package.json
+└── .nojekyll
 ```

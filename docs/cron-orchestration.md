@@ -1,191 +1,160 @@
-# Orkiestracja Cron
+# Orkiestracja cron: 43 aktywne jobs
 
-## Przegląd
+> Snapshot produkcyjnego `~/.hermes/cron/jobs.json`: **2026-08-08**.
 
-40+ zautomatyzowanych zadań cyklicznych zarządzanych przez Hermes Cron Scheduler. Zadania pokrywają synchronizację danych, alerty, briefingi, backupy, health-checki i pipeline propozycji. Scheduler działa jako osobny proces, niezależny od sesji Telegram.
+Wszystkie 43 pozycje były aktywne w chwili audytu. Katalog na stronie i poniższy rejestr używają bieżących nazw schedulera, nie historycznych aliasów.
 
-## Architektura schedulera
+## Dwa tryby wykonania
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                    CRON SCHEDULER                                │
-│                                                                  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐   │
-│  │ Scheduler    │  │ Job Store    │  │ Execution Engine     │   │
-│  │ (ticker)     │  │ (jobs.json)  │  │ (3-min hard limit)   │   │
-│  └──────┬───────┘  └──────────────┘  └──────────┬───────────┘   │
-│         │                                       │               │
-│  ┌──────▼───────────────────────────────────────▼───────────┐  │
-│  │                    Tick Lock                               │  │
-│  │            (.tick.lock — anti-duplicate)                  │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
-│  Delivery:                                                       │
-│    • local  → ~/.hermes/cron/output/ (cicho, logi)              │
-│    • telegram → Home channel (user-facing)                      │
-│    • origin → bieżący chat                                      │
-└──────────────────────────────────────────────────────────────────┘
-```
+| Tryb | Liczba | Zastosowanie |
+|---|---:|---|
+| **Agentowy** | 22 | zadania wymagające klasyfikacji, syntezy, decyzji lub raportu |
+| **Script-only** | 21 | deterministyczne skanery, sync, health-checki, backupy i watchdogi |
+| **Razem** | **43** | wszystkie aktywne |
 
-## Wszystkie cron jobs (40+)
+Job script-only dostarcza dokładnie stdout skryptu. Pusty stdout oznacza ciszę. Job agentowy może dostać prompt, skille, wynik skryptu przygotowawczego i kontekst z innego joba.
 
-### eMU Sync & Monitoring (14)
+## Podział funkcjonalny
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `eMU Events Incremental Sync` | `0 20 * * *` | Pełny sync wydarzeń | local |
-| `eMU Events Morning Sync` | `45 6 * * 1-5` | Poranny sync | local |
-| `eMU Cancellation Check` | `30 8 * * 1-5` | Sprawdzenie anulowanych | telegram |
-| `eMU Mid-Day Change Alert` | `15 12 * * 1-5` | Alerty zmian w ciągu dnia | telegram |
-| `eMU Data Prune` | `0 6 * * 1` | Czyszczenie starych danych | local |
-| `emu-comment-notification-scan` | `3-48/15 8-16 * * 1-5` | Skan komentarzy | telegram |
-| `emu-comment-reminder` | `10 9-16 * * 1-5` | Przypomnienia komentarzy | telegram |
-| `eMU assigned task tech scan` | `1-46/15 8-16 * * 1-5` | Skan przypisanych zadań | local |
-| `emu-return-briefing` | `0 8 * * 1-5` | Poranny briefing zwrotny | telegram |
-| `eMU SQLite Dual-Read Diagnostic` | `10 7,12,20 * * 1-5` | Diagnostyka dual-read | local |
-| `emu-msg-enrich-batch` | `every 30m` | Enrichment wiadomości | local |
-| `eMU Changelog Monitor (wt)` | `30 16 * * 2` | Monitor changelog (wt) | telegram |
-| `eMU Changelog Monitor (czw)` | `5 8 * * 4` | Monitor changelog (czw) | telegram |
-| `customer-fingerprint-weekly-monitor` | `20 9 * * 1` | Tygodniowy fingerprint | local |
+Ten podział jest warstwą prezentacyjną portfolio. Scheduler przechowuje płaską listę jobs.
 
-### Email Pipeline (4)
+| Grupa | Liczba | Rola |
+|---|---:|---|
+| Poczta i proposals | 5 | alerty, drafty, klasyfikacja spraw i feedback |
+| eMU | 13 | wydarzenia, komentarze, assigned tasks i analiza propozycji |
+| tech-worker | 4 | monitoring Optima, routing, review i watchdog |
+| Wiedza | 7 | sync, enrichment, embeddings, FTS5 i raport jakości |
+| Briefingi | 5 | poranek, zwroty, wieczór oraz planowanie tygodnia |
+| Infrastruktura | 9 | backup, health-checki, dual-read, skille i watchdog |
+| **Razem** | **43** | |
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `email-draft-generator` | `10 8-15 * * 1-5` | Generowanie draftów odpowiedzi | telegram |
-| `mailops-email-alert` | `5 7-16 * * 1-5` | Alerty o nowych mailach | telegram |
-| `email-to-task-scan` | `3-48/15 8-15 * * 1-5` | Skan maili → propozycje zadań | telegram |
-| `sent-feedback-daily` | `0 18 * * *` | Raport wysłanych odpowiedzi | telegram |
+## Pełny rejestr
 
-### Knowledge Base (5)
+### 1. Poczta i proposals — 5
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `emu-kb-full-sync-batch` | `every 15m` | Sync z eMU → SQLite | local |
-| `emu-kb-embedding-batch` | `every 180m` | Generowanie embeddings | local |
-| `emu-kb-progress-report` | `0 7 * * *` | Raport postępu KB | telegram |
-| `emu-knowledge-weekly-report` | `0 12 * * 0` | Tygodniowy raport KB | telegram |
-| `ERP KB FTS5 auto-rebuild` | `0 6 * * *` | Rebuild FTS5 indeksu | local |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `mailops-email-alert` | `5 7-16 * * 1-5` | sygnały z poczty w dni robocze |
+| `email-draft-generator` | `10 8-15 * * 1-5` | draft odpowiedzi z kontekstem wątku |
+| `sent-feedback-daily` | `0 18 * * *` | porównanie draftów z realnie wysłanymi wiadomościami |
+| `email-to-task-scan` | `3-48/15 8-15 * * 1-5` | klasyfikacja e-maila jako proposal, manual review lub skip |
+| `proposal-notifier` | `5-50/15 8-15 * * 1-5` | publikacja nowych propozycji w Decision Hub |
 
-### Briefingi & Raporty (6)
+### 2. eMU — 13
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `morning-briefing` | `0 7 * * *` | Poranny briefing | telegram |
-| `evening-reminder` | `0 17 * * 1-5` | Wieczorne przypomnienie | telegram |
-| `weekly-report` | `0 15 * * 5` | Tygodniowy raport (pt 15:00) | telegram |
-| `weekly-planning` | `0 18 * * 0` | Planowanie tygodnia (nd 18:00) | telegram |
-| `sent-feedback-daily` | `0 18 * * *` | Raport wysłanych | telegram |
-| `s14-execution-monitor` | `5 14 * * 1-5` | Monitor egzekucji S14 | telegram |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `eMU Events Incremental Sync` | `0 20 * * *` | domknięcie przyrostu wydarzeń |
+| `eMU Data Prune` | `0 6 * * 1` | kontrolowane czyszczenie stanu roboczego |
+| `eMU Changelog Monitor (wt)` | `30 16 * * 2` | wtorkowy punkt kontroli zmian portalu |
+| `eMU Changelog Monitor (czw)` | `5 8 * * 4` | czwartkowy punkt kontroli zmian portalu |
+| `eMU Events Morning Sync` | `45 6 * * 1-5` | poranny snapshot wydarzeń |
+| `eMU Cancellation Check` | `30 8 * * 1-5` | wykrycie anulowań |
+| `eMU Mid-Day Change Alert` | `15 12 * * 1-5` | porównanie bieżącego stanu z porannym snapshotem |
+| `s14-execution-monitor` | `5 14 * * 1-5` | kontrola wykonania S14 |
+| `emu-proposal-deep-analyzer` | `30 21 * * 1-5` | pogłębiona analiza propozycji po dniu pracy |
+| `emu-comment-notification-scan` | `3-48/15 8-16 * * 1-5` | nowe komentarze do zadań i wydarzeń |
+| `emu-comment-reminder` | `10 9-16 * * 1-5` | przypomnienia tylko dla nierozstrzygniętych komentarzy |
+| `eMU assigned task tech scan` | `1-46/15 8-16 * * 1-5` | pełny odczyt przypisanych zadań technicznych |
+| `customer-fingerprint-weekly-monitor` | `20 9 * * 1` | tygodniowa kontrola jakości identyfikacji klientów |
 
-### Infrastructure & Health (8)
+### 3. tech-worker — 4
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `db-daily-backup` | `45 4 * * *` | Backup baz danych | local |
-| `pipeline-health-check` | `30 6 * * *` | Health check pipeline'ów | local |
-| `proposal-store-health-check` | `35 6 * * *` | Health check proposal store | local |
-| `wiki-nightly-healthcheck` | `0 0 * * *` | Health check wiki | local |
-| `weekend-skill-maintenance` | `0 2 * * 6,0` | Konserwacja skilli (weekend) | local |
-| `hindsight-health-check` | `17 */4 * * *` | Health check Hindsight | local |
-| `hindsight-daily-logical-backup` | `20 3 * * *` | Backup Hindsight | local |
-| `hermes-infra-watchdog` | `0,30 * * * *` | Watchdog infrastruktury | local |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `comarch-optima-monitoring` | co 10 080 min (7 dni) | techniczny monitoring obszaru Comarch Optima |
+| `tech-worker-proposal-router` | `7-52/15 8-16 * * 1-5` | idempotentny routing zaakceptowanych spraw do Kanban |
+| `tech-worker-orchestrator-review` | `12-57/15 8-17 * * 1-5` | review `REPORT.md`, artefaktów i blokerów |
+| `tech-pipeline-watchdog` | `0 8-17/2 * * 1-5` | timeouty, zakleszczenia i brakujące handoffy |
 
-### Proposals (4)
+### 4. Wiedza — 7
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `proposal-notifier` | `5-50/15 8-15 * * 1-5` | Notyfikacje propozycji | telegram |
-| `emu-proposal-deep-analyzer` | `30 21 * * 1-5` | Głęboka analiza propozycji | local |
-| `tech-worker-proposal-router` | `7-52/15 8-16 * * 1-5` | Router propozycji → tech-worker | local |
-| `tech-worker-orchestrator-review` | `12-57/15 8-17 * * 1-5` | Review orkiestratora | local |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `ERP KB FTS5 auto-rebuild` | `0 6 * * *` | odbudowa indeksu pełnotekstowego |
+| `wiki-nightly-healthcheck` | `0 0 * * *` | nocna kontrola spójności wiki |
+| `emu-knowledge-weekly-report` | `0 12 * * 0` | tygodniowy raport jakości wiedzy |
+| `emu-msg-enrich-batch` | co 30 min | enrichment wiadomości i załączników MSG |
+| `emu-kb-full-sync-batch` | co 15 min | przyrostowy pełny sync do kanonicznego SQLite |
+| `emu-kb-progress-report` | `0 7 * * *` | postęp i regresy pipeline’u wiedzy |
+| `emu-kb-embedding-batch` | co 180 min | aktualizacja embeddingów nowych treści |
 
-### ERP Vault (2)
+### 5. Briefingi — 5
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `erp-vault-git-pull` | `15 8-16/2 * * 1-5` | Git pull vault ERP | local |
-| `comarch-optima-monitoring` | `every 10080m` | Monitor Comarch Optima (tyg.) | local |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `morning-briefing` | `0 7 * * *` | plan dnia i sprawy wymagające reakcji |
+| `emu-return-briefing` | `0 8 * * 1-5` | sprawy zwrócone i ponownie otwarte |
+| `weekly-report` | `0 15 * * 5` | piątkowe wykonanie, blokery i ryzyka |
+| `weekly-planning` | `0 18 * * 0` | niedzielne priorytety i zależności |
+| `evening-reminder` | `0 17 * * 1-5` | sprawy otwarte na koniec dnia |
 
-### Tech Pipeline (1)
+### 6. Infrastruktura — 9
 
-| Job | Schedule | Opis | Delivery |
-|-----|----------|------|----------|
-| `tech-pipeline-watchdog` | `0 8-17/2 * * 1-5` | Watchdog pipeline tech | local |
+| Job | Harmonogram | Rola |
+|---|---|---|
+| `erp-vault-git-pull` | `15 8-16/2 * * 1-5` | kontrolowana synchronizacja vaultu |
+| `pipeline-health-check` | `30 6 * * *` | gotowość głównych skanerów |
+| `proposal-store-health-check` | `35 6 * * *` | integralność proposal store i callbacków |
+| `weekend-skill-maintenance` | `0 2 * * 6,0` | testy i porządkowanie skilli |
+| `eMU SQLite Dual-Read Diagnostic` | `10 7,12,20 * * 1-5` | porównanie dwóch ścieżek odczytu |
+| `hindsight-health-check` | `17 */4 * * *` | zdrowie pamięci Hindsight co 4 godziny |
+| `hindsight-daily-logical-backup` | `20 3 * * *` | logiczny backup Hindsight |
+| `db-daily-backup` | `45 4 * * *` | weryfikowane kopie lokalnych baz |
+| `hermes-infra-watchdog` | `0,30 * * * *` | kontrola infrastruktury co 30 minut |
 
-## Harmonogram dzienny (pn–pt)
+## Rytm doby
 
-```
-04:45  DB backup
-06:00  FTS5 rebuild
-06:30  Pipeline health check
-06:35  Proposal store health
-06:45  eMU Morning Sync
-07:00  Morning briefing + KB progress report
-08:00  eMU return briefing
-08:30  eMU Cancellation Check
-────────── co 15 min ──────────
-08:03–15:48  email-to-task scan
-08:05–15:50  proposal notifier
-08:07–16:52  tech-worker proposal router
-08:10–15:10  email draft generator (co 60 min)
-08:10–16:10  comment reminder
-08:01–16:46  assigned task tech scan
-──────────────────────────────
-12:15  eMU Mid-Day Change Alert
-14:05  S14 execution monitor
-17:00  Evening reminder
-18:00  Sent feedback daily
-20:00  eMU Events Incremental Sync
-21:30  eMU proposal deep analyzer
+```text
+00:00   wiki health-check
+03:20   logiczny backup Hindsight
+04:45   backup lokalnych baz
+06:00   FTS5 + poniedziałkowy prune
+06:30   health-check pipeline’u
+06:35   health-check proposal store
+06:45   poranny snapshot eMU
+07:00   briefing + raport postępu KB
+08:00   return briefing i początek głównych skanerów
+08–18   drafty, proposals, komentarze, routing i review
+20:00   przyrostowy sync wydarzeń
+21:30   pogłębiona analiza proposals w dni robocze
+co 15m  sync KB oraz wybrane skanery operacyjne
+co 30m  enrichment MSG i watchdog infrastruktury
+co 180m embeddingi
 ```
 
-## Mechanizmy schedulera
+## Dlaczego to nie jest jeden cron
 
-### Tick Lock
+Każda klasa pracy ma inny kontrakt:
 
-Plik `.tick.lock` zapobiega równoczesnemu uruchomieniu dwóch ticków schedulera — ważne gdy Hermes działa jako gateway (systemd) i jednocześnie jest otwarta sesja CLI.
+- **sync** może działać często i cicho,
+- **alert** powinien wysłać komunikat tylko po wykryciu wyjątku,
+- **proposal** musi utrzymać lifecycle i idempotencję,
+- **tech-worker** potrzebuje trwałego workspace i review,
+- **backup** musi zostać zweryfikowany,
+- **briefing** ma scalać stan, nie powtarzać surowe logi.
 
-### 3-minutowy hard interrupt
+Rozdzielenie tych odpowiedzialności upraszcza retry, ogranicza lawinę powiadomień i pozwala diagnozować awarię jednego łańcucha bez zatrzymywania pozostałych.
 
-Każde zadanie cron ma 3 minuty na wykonanie. Po tym czasie jest przerywane. Zapobiega to blokowaniu schedulera przez zawieszone zadania.
+## Zasady bezpieczeństwa schedulera
 
-### no_agent mode
+1. Job nie planuje kolejnych jobów rekurencyjnie.
+2. Script-only pozostaje cichy, gdy nie ma nic do zgłoszenia.
+3. Skanery są read-only, dopóki osobna akcja nie uzyska zgody.
+4. Routing używa kluczy idempotencji.
+5. Retry nie może powielić taska, draftu ani powiadomienia.
+6. Health-check i backup są osobnymi odpowiedzialnościami.
+7. Joby agentowe dostają tylko potrzebne skille i kontekst.
 
-Dla skryptów deterministycznych (backup, health check, git pull) — `no_agent: true` oznacza, że skrypt jest całością zadania, bez wywołania LLM. Oszczędza tokeny i czas.
+## Diagnostyka
 
-### Delivery modes
+Dla każdego joba sprawdzane są:
 
-- `local` — cicho, zapis do `~/.hermes/cron/output/`, brak notyfikacji
-- `telegram` — dostawa do Home channel na Telegram
-- `origin` — dostawa do bieżącego chatu
+- ostatnie uruchomienie i kod wyjścia,
+- świeżość checkpointu,
+- rozmiar kolejki pending,
+- duplikaty kluczy idempotencji,
+- stan usług zależnych,
+- różnica między pustym wynikiem a awarią.
 
-### context_from (job chaining)
-
-Zadania mogą być łańcuchowane — output zadania A jest wstrzykiwany jako kontekst do zadania B. Przykład: sync zbiera dane → raport je analizuje.
-
-### Skills preloading
-
-Każde zadanie może określić listę skilli do załadowania przed wykonaniem:
-```json
-"skills": ["emu-data-reading", "emu-login-session"]
-```
-
-### Model override
-
-Każde zadanie może nadpisać model/provider:
-```json
-"model": "deepseek-v4-flash",
-"provider": "deepseek"
-```
-
-## Statystyki
-
-| Metryka | Wartość |
-|---------|---------|
-| Łączna liczba cron jobs | 40+ |
-| User-facing (telegram delivery) | ~18 |
-| Infrastructure (local delivery) | ~22 |
-| no_agent (script-only) | ~15 |
-| Najczęstszy interwał | 15 min |
-| Dziennie uruchomień (pn–pt) | ~200+ |
+Szczegóły kompletnego handoffu między jobami: [pełny workflow operacyjny](full-operational-workflow.md).

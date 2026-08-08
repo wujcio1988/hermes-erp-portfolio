@@ -1,185 +1,200 @@
 # Stack technologiczny
 
-## Przegląd
+Ten dokument pokazuje klasy technologii i decyzje architektoniczne. Celowo nie publikuje nazw baz klientów, adresów hostów, portów produkcyjnych, modeli poświadczeń ani lokalnych ścieżek sekretów.
 
-System zbudowany jest na Hermes Agent — open-source'owym frameworku AI agent od Nous Research. Działa na WSL2 (Ubuntu na Windows), komunikuje się przez Telegram Gateway i integruje się z wieloma systemami zewnętrznymi.
+## Topologia
 
-## Warstwy technologiczne
+```mermaid
+flowchart TB
+  U[Operator] --> TG[Telegram gateway + Mini Apps]
+  TG --> H[Hermes Agent / orchestrator]
 
-### 1. AI Agent Framework
+  H --> MAIL[IMAP + SMTP]
+  H --> EMU[eMU portal / API]
+  H --> KB[Knowledge layer]
+  H --> K[Kanban]
+  H --> CRON[Hermes scheduler]
 
-| Komponent | Technologia | Wersja/Status |
-|-----------|------------|---------------|
-| **Agent framework** | Hermes Agent (Nous Research) | Open-source, MIT |
-| **Język** | Python 3.11+ | |
-| **Runtime** | WSL2 (Ubuntu) na Windows | |
-| **Gateway** | Telegram Bot API | systemd service |
-| **Source** | [github.com/NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | |
+  K --> TW[tech-worker]
+  TW --> SQL[Approved ERP test sources]
+  TW --> GUI[Windows GUI automation]
+  TW --> R[REPORT.md + artifacts]
+  R --> H
 
-### 2. LLM Orchestration (Mixture of Agents)
-
-**MoA (Mixture of Agents)** — dynamiczne dobieranie modeli LLM do typu zadania:
-
-| Preset | Modele | Rola |
-|--------|--------|------|
-| `balanced` | DeepSeek-v4-flash + Kimi + Qwen → GLM-5.2 | Codzienne zadania (default) |
-| `code` | DeepSeek-v4-pro + Kimi-k2.7-code + GLM → Kimi-k2.6 | SQL, kod, eMU |
-| `premium` | DeepSeek-v4-pro + Kimi + Qwen → Grok-4.5 | Audyt, planowanie strategiczne (VPN USA) |
-| `premium_safe` | DeepSeek-v4-pro + Kimi + Qwen → GLM-5.2 | Premium bez VPN |
-
-**Providerzy:**
-- DeepSeek (API key)
-- OpenCode Go (Kimi, GLM, Qwen, DeepSeek, MiniMax, Grok)
-- Ollama Cloud (GLM, DeepSeek, Kimi)
-- GitHub Copilot (GPT-5, Claude, Gemini)
-- xAI / Grok (API key, VPN)
-
-**Zasada:** Main sesji nie spala premium 24/7 — premium tylko do hard zadań.
-
-### 3. Profile Hermes
-
-| Profil | Rola | Model domyślny | Workdir |
-|--------|------|----------------|---------|
-| `default` | Orkiestracja, Telegram, crony, email, eMU | MoA balanced | `~/.hermes/` |
-| `tech-worker` | SQL/ERP/Produkcja GUI (Windows MCP) | DeepSeek-v4-pro | ERP vault |
-| `optima_api` | Optima API/docs | GLM-5.2 | Optima docs |
-
-Profile komunikują się przez **Kanban board** (SQLite) — orkiestrator deleguje, tech-worker wykonuje.
-
-### 4. Email
-
-| Komponent | Technologia |
-|-----------|------------|
-| **IMAP/SMTP client** | [himalaya](https://github.com/pimalaya/himalaya) CLI (Rust) |
-| **Konfiguracja** | `~/.config/himalaya/config.toml` |
-| **Hasło SMTP** | `~/.config/himalaya/.cti-password` (secure) |
-| **Format** | MIME HTML (`MIMEText(..., "html")`) |
-| **Reply-All** | `In-Reply-To` + `References` + CC/To |
-| **Podpis** | `~/.config/himalaya/signature.txt` |
-
-### 5. eMU Portal
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Browser automation** | Playwright (Python) |
-| **API** | REST (eMU internal API) |
-| **Dropdowns** | Select2 automation via jQuery injection |
-| **Session** | Cookie/token management, auto re-login |
-| **Credentials** | `dotenv_values()` z `~/.hermes/.env.emu` |
-| **Navigation** | Direct URLs (bypass UI clicks) |
-
-### 6. ERP / Database
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Database** | Microsoft SQL Server (MSSQL) |
-| **Dostęp z WSL** | sqlcmd (Windows host, port 56491) |
-| **Schema** | CDN_MIETEX (główna), CDN_BACT, CDN_KOMP |
-| **Test DB** | localhost:56491 (zapis CDN_MIETEX/CDN_int, read-only CDN_BACT/CDN_KOMP) |
-| **ERP vault** | Git repo (local) — SQL patterns, examples |
-
-### 7. Knowledge Base
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Storage** | SQLite |
-| **Full-text search** | FTS5 (SQLite extension) |
-| **Embeddings** | nomic-embed-text (768 wymiarów) |
-| **Embedding runtime** | Ollama (Cloud lub Local) |
-| **LLM classification** | gemma4:31b-cloud (Ollama Cloud) / DeepSeek |
-| **Sync** | Python scripts (emu_kb_*.py) |
-| **Query** | Natural language → SQL + vector + FTS5 hybrid |
-
-### 8. Memory
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Built-in memory** | Hermes persistent memory (JSON) |
-| **Vector memory** | Hindsight (Docker, PostgreSQL + pgvector) |
-| **User profile** | Hermes user profile (preferences, environment) |
-| **Session search** | FTS5 over SQLite session store |
-| **Activity log** | Daily markdown files (`~/.hermes/logs/activity/`) |
-
-### 9. Mini Apps & Artifacts
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Artifact server** | HTTP server (WSL :9877) |
-| **Exposure** | Windows Tailscale Serve (nie bezpośrednio) |
-| **Format** | HTML (responsywny, motyw Telegram) |
-| **Delivery** | Telegram Web App (web_app button) |
-| **Generator** | `generate-draft-html.py` (JSON → HTML) |
-
-### 10. MCP (Model Context Protocol)
-
-| Komponent | Technologia |
-|-----------|------------|
-| **Windows MCP** | Desktop automation (Windows host) |
-| **Native MCP client** | Hermes built-in (config.yaml) |
-| **mcporter** | CLI bridge dla ad-hoc MCP servers |
-| **MSSQL MCP** | Opcjonalny (preferowany sqlcmd) |
-
-### 11. Infrastructure
-
-| Komponent | Technologia |
-|-----------|------------|
-| **OS** | WSL2 (Ubuntu) na Windows 11 |
-| **Process manager** | systemd (user service) |
-| **Gateway** | `hermes-gateway.service` (systemd) |
-| **Backup** | SQLite dump (cron, daily 04:45) |
-| **Health monitoring** | `hermes-infra-watchdog` (co 30 min) |
-| **Skill maintenance** | Curator (weekend cron) |
-| **Tailscale** | VPN dla remote access (Serve + WSL) |
-
-## Diagram relacji
-
-```
-                    ┌─────────────┐
-                    │  Telegram   │
-                    │  (user UI)  │
-                    └──────┬──────┘
-                           │
-                    ┌──────▼──────┐
-                    │   Hermes    │
-                    │   Agent     │
-                    │   (WSL2)    │
-                    └──┬──┬──┬──┬─┘
-                       │  │  │  │
-          ┌────────────┘  │  │  └────────────┐
-          │               │  │               │
-    ┌─────▼─────┐  ┌─────▼──▼──┐  ┌─────────▼──┐
-    │  MoA Hub  │  │  Cron     │  │  Profiles  │
-    │ (5+ LLMs) │  │  (40+ jobs)│  │ (3 izol.)  │
-    └───────────┘  └─────┬─────┘  └────────────┘
-                        │
-          ┌─────────────┼─────────────┐
-          │             │             │
-    ┌─────▼─────┐ ┌────▼─────┐ ┌────▼──────┐
-    │  Email    │ │  eMU     │ │  KB       │
-    │  Pipeline │ │  Portal  │ │  (SQLite) │
-    │           │ │          │ │           │
-    │ himalaya  │ │Playwright│ │ nomic-emb │
-    │ SMTP      │ │ REST API │ │ FTS5      │
-    │ Mini Apps │ │ Select2  │ │ LLM class │
-    └───────────┘ └──────────┘ └───────────┘
-                        │
-                   ┌────▼─────┐
-                   │  MSSQL   │
-                   │  (ERP)   │
-                   │ sqlcmd   │
-                   └──────────┘
+  KB --> SQLITE[(SQLite + FTS5)]
+  KB --> VEC[768D embeddings]
+  CRON --> OBS[Health checks + backup + watchdog]
 ```
 
-## Dlaczego ten stack?
+## 1. Runtime i orkiestracja
 
-| Wybór | Uzasadnienie |
-|-------|-------------|
-| **Hermes Agent** | Open-source, provider-agnostic, skills system, multi-platform gateway |
-| **WSL2** | Dostęp do Linux tools + Windows apps (ERP, MSSQL) jednocześnie |
-| **Telegram** | Dostęp 24/7 z telefonu, Mini Apps, quick commands, voice |
-| **MoA** | Najlepsze modele z każdego provideru w jednym pipeline |
-| **SQLite** | Lekki, niezawodny, FTS5, zero konfiguracji |
-| **Ollama** | Lokalne embeddings (nomic-embed-text), Cloud fallback |
-| **Playwright** | Jedyny sposób na automatyzację eMU (Select2, JS-heavy) |
-| **himalaya** | Terminal-first, IMAP/SMTP, skryptowalny |
-| **MCP** | Standard dla integracji z Windows desktop |
+| Obszar | Technologia | Rola |
+|---|---|---|
+| System hosta | Windows + WSL2 | równoczesny dostęp do narzędzi Linux i aplikacji ERP na Windows |
+| Framework agentowy | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | sesje, skille, gatewaye, pamięć, cron i narzędzia |
+| Język automatyzacji | Python | skanery, sync, klasyfikacja i integracje |
+| Procesy | user services | gateway i usługi działające niezależnie od terminala |
+| Scheduler | Hermes cron | 43 aktywne jobs z trwałym stanem |
+
+Hermes jest provider-agnostic. Modele są dobierane do klasy zadania zamiast przypisywania jednego kosztownego modelu do całego systemu.
+
+## 2. Warstwa modeli
+
+| Klasa pracy | Strategia |
+|---|---|
+| Codzienne skanery i klasyfikacja | szybki model o stabilnym structured output |
+| SQL, kod i diagnostyka ERP | model specjalistyczny + procedury domenowe |
+| Ryzykowna analiza | silniejszy model + niezależna kontrola rodzica |
+| Embeddings | lokalny lub prywatny runtime, wektor 768D |
+| Deterministyczne operacje | skrypt bez LLM |
+
+Routing modeli jest konfiguracją operacyjną i nie stanowi części publicznego kontraktu repo. Ważniejszy jest podział odpowiedzialności: LLM rozumuje, skrypt wykonuje deterministyczny krok, a człowiek zatwierdza efekt zewnętrzny.
+
+## 3. Profile i delegacja
+
+System rozdziela role na izolowane profile:
+
+- **orchestrator** — poczta, eMU, Telegram, decyzje i koordynacja,
+- **tech-worker** — techniczna analiza SQL/ERP i trwałe artefakty,
+- **profil wiedzy/API** — wyspecjalizowany retrieval i dokumentacja.
+
+Profile przekazują pracę przez Kanban i trwały workspace. Nie polegają na ulotnej pamięci rozmowy.
+
+## 4. Poczta
+
+| Komponent | Rozwiązanie |
+|---|---|
+| IMAP/SMTP | terminalowy klient poczty z obsługą wątków |
+| Format | MIME HTML |
+| Wątek | `In-Reply-To`, `References`, To i CC |
+| Stan | osobny store pending/sent/skipped/expired |
+| Interfejs decyzji | Telegram Mini App |
+| Bezpieczeństwo | wysyłka dopiero po świadomej akceptacji |
+
+Poświadczenia i podpis są ładowane z lokalnego credential store. Repo nie publikuje ich lokalizacji ani wartości.
+
+## 5. eMU
+
+| Komponent | Rozwiązanie |
+|---|---|
+| Odczyt portalu | REST tam, gdzie jest dostępny |
+| Automatyzacja UI | Playwright dla elementów wymagających przeglądarki |
+| Trudne kontrolki | kontrolowane operacje na Select2 |
+| Sesja | wykrycie wygaśnięcia i ponowne uwierzytelnienie |
+| Stan | lokalny snapshot + checkpointy |
+| Deduplikacja | identyfikator źródła + lifecycle status |
+
+Skanery pracują read-only. Operacja zapisu jest osobną, jawną ścieżką z walidacją parametrów i akceptacją operatora.
+
+## 6. ERP i SQL
+
+| Komponent | Rozwiązanie |
+|---|---|
+| Silnik | Microsoft SQL Server |
+| Dostęp | kontrolowany klient CLI z WSL |
+| Wiedza domenowa | wersjonowany ERP vault + skille |
+| Testy | wyłącznie zatwierdzone źródła testowe |
+| Produkcja | read-only, chyba że operator jawnie zatwierdzi inny zakres |
+| Artefakty | SQL, konfiguracja, raport i dowody wykonania |
+
+Publiczne repo nie zawiera nazw baz, endpointów, portów ani danych połączeń.
+
+## 7. Knowledge layer
+
+| Komponent | Rozwiązanie |
+|---|---|
+| Kanoniczny store | SQLite |
+| Full-text | FTS5 + BM25 |
+| Semantyka | embeddings 768D |
+| Ranking | hybrydowy: lexical + semantic |
+| Ingest | pełny sync partiami co 15 min |
+| Enrichment | MSG i załączniki co 30 min |
+| Embeddings | batch co 180 min |
+| Quality loop | progress report + tygodniowy audyt |
+
+Treść bazy wiedzy pozostaje prywatna. Portfolio pokazuje mechanikę retrieval, nie rekordy, tickety ani rozwiązania klientów.
+
+## 8. Telegram Mini Apps
+
+| Komponent | Rozwiązanie |
+|---|---|
+| Render | responsywny HTML generowany ze stanu propozycji |
+| Hosting | prywatny artifact server wystawiany przez bezpieczny tunel |
+| Wejście | Telegram Web App button |
+| Akcja | `fetch()` do callbacku |
+| Walidacja | allowlista akcji, ID rekordu, lifecycle i idempotencja |
+| Feedback | status sukcesu/błędu w tej samej karcie |
+
+Mini App nie jest dekoracją. Jest transakcyjną warstwą decyzji między analizą agenta a handlerem wykonawczym.
+
+## 9. Pamięć i stan
+
+| Warstwa | Rola |
+|---|---|
+| Pamięć trwała Hermesa | preferencje i stabilne fakty środowiskowe |
+| Wyszukiwanie sesji | historia decyzji i kontekst poprzednich prac |
+| Pamięć wektorowa | retrieval długoterminowy |
+| SQLite state stores | proposals, drafty, powiadomienia, checkpointy |
+| Activity log | audyt działań operacyjnych |
+| Git | wersjonowanie skilli, dokumentacji i kodu |
+
+Każdy typ stanu ma własny lifecycle. Pamięć użytkownika nie jest kolejką zadań, a proposal store nie jest bazą wiedzy.
+
+## 10. MCP i automatyzacja pulpitu
+
+| Komponent | Rola |
+|---|---|
+| Native MCP | integracje narzędziowe ładowane przez Hermes |
+| Windows desktop control | obsługa aplikacji ERP i narzędzi Windows |
+| SQL CLI | preferowana ścieżka deterministycznych zapytań |
+| Browser automation | portal eMU i aplikacje webowe |
+
+Automatyzacja GUI zaczyna od trybu background. Eskalacja do foreground następuje tylko po zweryfikowanym `no-op` i za zgodą użytkownika.
+
+## 11. Obserwowalność
+
+System ma osobne mechanizmy dla:
+
+- health-checków pipeline’u,
+- integralności proposal store,
+- pamięci wektorowej,
+- backupów logicznych,
+- porównania dual-read,
+- timeoutów tech-workera,
+- infrastrukturalnego watchdoga,
+- jakości knowledge layer.
+
+Pusty wynik skryptu oznacza ciszę, nie błąd. Niezerowy exit generuje alarm. Dzięki temu Telegram nie staje się strumieniem logów.
+
+## 12. Front portfolio
+
+| Komponent | Rozwiązanie |
+|---|---|
+| HTML | semantyczny, bez frameworka |
+| CSS | własny responsywny system wizualny |
+| JavaScript | ES modules, bez zewnętrznego runtime |
+| Hosting | GitHub Pages, statyczne pliki |
+| Testy | Node test runner + browser QA |
+| A11y | W3C HTML + axe WCAG 2.1 AA |
+| SEO | canonical, Open Graph, social card, sitemap |
+
+Brak frameworka front-endowego jest celowy: strona ma mały payload, zero hydracji i minimalną powierzchnię zależności.
+
+## Granice publikacji
+
+W publicznym repo są:
+
+- architektura,
+- kontrakty i lifecycle,
+- syntetyczne przykłady,
+- nazwy aktywnych jobs,
+- publiczne technologie.
+
+Nie ma:
+
+- danych klientów ani identyfikatorów rekordów,
+- treści wewnętrznej bazy wiedzy,
+- nazw baz i parametrów połączeń,
+- adresów e-mail i telefonów,
+- tokenów, haseł, cookies ani kluczy API,
+- surowych logów produkcyjnych.

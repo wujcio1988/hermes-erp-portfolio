@@ -1,162 +1,162 @@
-# Przykład: Flow draftu maila
+# Przykład: flow draftu e-mail
+
+> Wiadomość, identyfikatory, firma, diagnoza i terminy są syntetyczne. Przykład nie zawiera danych klienta ani treści produkcyjnej bazy wiedzy.
 
 ## Scenariusz
 
-Klient pisze maila o problemie z fakturą w Comarch ERP Optima. System automatycznie pobiera maila, analizuje treść, sprawdza kontekst w eMU i bazie wiedzy, generuje draft odpowiedzi i prezentuje go przez Telegram Mini App.
+Do skrzynki przychodzi zgłoszenie o błędzie w systemie ERP. System pobiera wątek, sprawdza stan, buduje bezpieczny draft i pokazuje go w Telegram Mini App. Wiadomość nie zostanie wysłana bez jawnej akceptacji.
 
-## Krok po kroku
+## 1. Wiadomość przychodząca
 
-### 1. Mail przychodzi (IMAP)
+```text
+Od: klient@example.invalid
+Do: erp@example.invalid
+Temat: Błąd podczas zatwierdzania dokumentu
 
+Dzień dobry,
+podczas zatwierdzania dokumentu pojawia się komunikat o błędzie.
+Proszę o sprawdzenie.
 ```
-Od: klient@example-firma.pl
-Do: serwis@cti.pl
-Temat: Problem z fakturą sprzedaży - błąd przy księgowaniu
-Treść: Dzień dobry, przy próbie zaksięgowania faktury sprzedaży
-w Optima pojawia się błąd "Nie można połączyć z bazą danych".
-Proszę o pilną pomoc.
-```
 
-### 2. Cron pobiera maila (8:10, pn–pt)
+## 2. Pobranie w kontrolowanym oknie
 
-```
+```text
 Cron: email-draft-generator (10 8-15 * * 1-5)
-  → himalaya fetch INBOX (strict=True)
-  → Sprawdzenie Sent: czy już odpowiedziano? (Nie)
-  → Sprawdzenie pending_drafts.json: czy już przetworzono? (Nie)
-  → Przekazanie do analizy LLM
+  → pobierz kandydatów z INBOX
+  → sprawdź Sent dla tego wątku
+  → sprawdź stan pending/sent/skipped
+  → pobierz załączniki i metadane
+  → przekaż minimalny potrzebny kontekst do analizy
 ```
 
-### 3. Analiza LLM (MoA balanced)
+Dwa zabezpieczenia blokują duplikat jeszcze przed LLM:
 
-Agent analizuje treść używając Mixture of Agents:
+- odpowiedź istnieje już w Sent,
+- message ID ma status końcowy w store draftów.
 
-```
-Analiza:
-  - Typ: Problem (błąd techniczny)
-  - Pilność: Wysoka (błąd blokuje pracę)
-  - Klient: Example Firma Sp. z o.o. (fingerprint z stopki)
-  - Produkt: Comarch ERP Optima — Faktury sprzedaży
-  - Kategoria: Baza danych / połączenie
-```
+## 3. Klasyfikacja
 
-### 4. Lookup kontekstowy
-
-System sprawdza trzy źródła jednocześnie:
-
-```
-eMU kalendarz:
-  → emu_live_availability.py (Playwright)
-  → Artur dostępny: jutro 10:00-12:00
-  → Status: 42 (Spotkanie potwierdzone) z klientem X
-
-Baza wiedzy:
-  → FTS5 search: "faktura sprzedaży błąd baza danych"
-  → Vector search: nomic-embed-text (768D, cosine similarity)
-  → Znaleziono 3 podobne zgłoszenia:
-    1. [KB-234] Błąd połączenia z bazą — rozwiązanie: restart usługi SQL
-    2. [KB-189] Faktura sprzedaży — problem z uprawnieniami
-    3. [KB-412] Konfiguracja connection string w Optima
-
-ERP Optima (MSSQL):
-  → SELECT konfiguracja_bazy FROM CDN_MIETEX...
-  → Klient: konfiguracja standardowa, wersja 2025.2
+```text
+message_id: EX-MSG-001
+intent: technical_incident
+urgency: requires_review
+product: ERP
+customer: SYNTHETIC-CUSTOMER
+confidence: medium
+needs_reply: true
 ```
 
-### 5. Generowanie draftu
+Confidence nie służy do automatycznej wysyłki. Pomaga zdecydować, czy zbudować draft, odłożyć do manual review czy pominąć wiadomość.
 
-Agent generuje profesjonalny draft:
+## 4. Lookup kontekstowy
+
+System może sprawdzić równolegle:
+
+```text
+Wątek pocztowy
+  → wcześniejsze wiadomości i adresaci Reply-All
+
+Kalendarz / eMU
+  → dostępność bez ujawniania innych wydarzeń
+
+Knowledge layer
+  → podobne prywatne procedury
+  → treść źródeł pozostaje poza publicznym przykładem
+
+ERP / SQL
+  → tylko zatwierdzone źródło i zakres read-only
+  → bez publikowania nazw baz ani wyników
+```
+
+Brak potwierdzonej diagnozy jest informacją. Agent nie powinien wypełniać luki pewnie brzmiącą poradą.
+
+## 5. Draft
 
 ```html
-<html>
-<body>
-<p>Szanowny Kliencie,</p>
+<p>Dzień dobry,</p>
 
-<p>Dziękujemy za zgłoszenie. Na podstawie opisu problemu
-z przykrością informujemy, że błąd "Nie można połączyć z bazą danych"
-wskazuje na problem z połączeniem z serwerem SQL.</p>
+<p>Dziękuję za zgłoszenie. Sprawdzę wskazany błąd oraz kontekst
+konfiguracji. Żeby potwierdzić przyczynę, proszę o przesłanie pełnej
+treści komunikatu i informacji, którego typu dokumentu dotyczy.</p>
 
-<p><b>Proponowane rozwiązanie:</b></p>
-<ol>
-  <li>Restart usługi SQL Server na serwerze</li>
-  <li>Sprawdzenie connection string w konfiguracji Optima</li>
-  <li>Weryfikacja uprawnień konta bazy danych</li>
-</ol>
+<p>Po otrzymaniu tych danych wrócę z potwierdzoną diagnozą albo
+propozycją terminu wspólnej weryfikacji.</p>
 
-<p>Jesteśmy w kontakcie — w razie potrzeby zdalnej pomocy,
-proponujemy sesję jutro w godzinach 10:00-12:00.</p>
-
-<p>Pozdrawiam,<br>
-Artur Kozłowski<br>
-CTI — Comarch ERP Optima</p>
-</body>
-</html>
+<p>Pozdrawiam,<br>[podpis firmowy]</p>
 ```
 
-### 6. Telegram Mini App
+Draft nie deklaruje rozwiązania, którego system nie zweryfikował.
 
-Draft jest prezentowany jako interaktywny HTML artifact:
+## 6. Telegram Mini App
 
-```
+```text
 ┌─────────────────────────────────────┐
-│  📧 Draft odpowiedzi                │
+│  DRAFT ODPOWIEDZI                   │
 │                                     │
-│  Od: klient@example-firma.pl        │
-│  Temat: Problem z fakturą...        │
+│  klient@example.invalid             │
+│  Błąd podczas zatwierdzania...      │
 │                                     │
-│  ┌─────────────────────────────────┐│
-│  │ Szanowny Kliencie,             ││
-│  │                                ││
-│  │ Dziękujemy za zgłoszenie...    ││
-│  │                                ││
-│  │ Propozycja: restart SQL...     ││
-│  │                                ││
-│  │ Pozdrawiam,                    ││
-│  │ Artur Kozłowski                ││
-│  └─────────────────────────────────┘│
+│  [podgląd odpowiedzi]               │
 │                                     │
-│  [✅ Wyślij]  [❌ Odrzuć]           │
+│  [Wyślij] [Pomiń] [Edytuj ręcznie]  │
 │                                     │
-│  /draft-ok_12345                    │
-│  /draft-skip_12345                  │
+│  źródła: wątek · KB · eMU           │
 └─────────────────────────────────────┘
 ```
 
-### 7. Akceptacja i wysyłka
+HTML artifact jest prezentowany w Telegramie, ale decyzja przechodzi przez whitelistowany callback.
 
-Użytkownik klika **[✅ Wyślij]** → komenda `/draft-ok_12345`:
+## 7. Akceptacja i wysyłka
 
+```text
+/draft-ok_EX-MSG-001
+  → pobierz rekord draftu
+  → sprawdź status i expiry
+  → waliduj akcję i message ID
+  → zbuduj MIME HTML + Reply-All headers
+  → wyślij przez SMTP z lokalnego credential store
+  → status: sent
+  → prywatne potwierdzenie operatorowi
 ```
-draft_cmd.py:
-  → Wczytaj draft z pending_drafts.json (msg_id=12345)
-  → MIMEText("html") + formataddr() + Reply-All headers
-  → SMTP send (hasło z ~/.config/himalaya/.cti-password)
-  → Status → "sent" w pending_drafts.json
-  → Potwierdzenie na Telegram: "✅ Wysłano do klient@example-firma.pl"
-```
 
-### 8. State update
+Akcja jest idempotentna. Ponowne kliknięcie dla statusu `sent` nie wysyła drugiej wiadomości.
+
+## 8. Stan
 
 ```json
 {
-  "12345": {
+  "EX-MSG-001": {
     "status": "sent",
-    "generated_at": "2026-08-08T08:10:00",
-    "sent_at": "2026-08-08T08:15:32",
-    "expires_at": "2026-08-08T16:00:00"
+    "generated_at": "2026-01-15T08:10:00Z",
+    "sent_at": "2026-01-15T08:14:00Z",
+    "expires_at": "2026-01-15T16:00:00Z"
   }
 }
 ```
 
-Następny tick crona (9:10) pominie ten mail — checkpoint został zapisany.
+Następny tick pominie ten message ID. Codzienny `sent-feedback-daily` o 18:00 porówna status z wiadomościami rzeczywiście widocznymi w Sent.
 
 ## Podsumowanie przepływu
 
-```
-IMAP fetch → LLM analysis → eMU + KB + SQL lookup → Draft generation
-  → Mini App (HTML) → Telegram → /draft-ok_ → SMTP send → State update
+```mermaid
+flowchart LR
+  I[IMAP] --> D{Duplikat?}
+  D -->|tak| S[Silent]
+  D -->|nie| C[Klasyfikacja]
+  C --> L[Minimalny lookup]
+  L --> G[Draft]
+  G --> M[Mini App]
+  M --> A{Decyzja człowieka}
+  A -->|wyślij| X[Walidacja + SMTP]
+  A -->|pomiń| P[Status skipped]
+  X --> F[Sent feedback]
 ```
 
-**Czas całkowity:** ~2 minuty od pobrania maila do prezentacji draftu.  
-**Interwencja człowieka:** 1 kliknięcie (akceptacja).  
-**Bezpieczeństwo:** Agent nigdy nie wysyła bez akceptacji.
+## Guardrails
+
+- tylko syntetyczne dane w tym przykładzie,
+- brak wysyłki bez akceptacji,
+- Reply-All zachowuje kontekst wątku,
+- załączniki są opisane w drafcie, ale nie publikowane,
+- błędny lub wygasły callback kończy się bez wysyłki,
+- status końcowy blokuje duplikat.
