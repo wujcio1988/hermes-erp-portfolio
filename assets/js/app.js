@@ -123,8 +123,19 @@ function setupWorkflowTabs() {
     if (moveFocus) tab.focus();
   };
 
+  const applyWorkflowHash = () => {
+    const match = window.location.hash.match(/^#workflow=([^&]+)/);
+    if (!match) return;
+    const target = tabs.find((tab) => tab.dataset.workflowTab === match[1]);
+    if (target) activateTab(target);
+  };
+  window.addEventListener('hashchange', applyWorkflowHash);
+
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => activateTab(tab));
+    tab.addEventListener('click', () => {
+      activateTab(tab);
+      history.replaceState(null, '', `#workflow=${tab.dataset.workflowTab}`);
+    });
     tab.addEventListener('keydown', (event) => {
       let nextIndex = index;
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % tabs.length;
@@ -136,6 +147,7 @@ function setupWorkflowTabs() {
       activateTab(tabs[nextIndex], true);
     });
   });
+  applyWorkflowHash();
 }
 
 function createCronCard(job, index) {
@@ -216,6 +228,22 @@ function setupCronExplorer() {
       search.focus();
     }
   });
+  const applyCronHash = () => {
+    const match = window.location.hash.match(/^#cron=([^&]+)/);
+    if (!match) return;
+    const name = match[1].replace(/\+/g, ' ');
+    activeCategory = 'all';
+    filters.forEach((button) => {
+      const active = button.dataset.cronFilter === 'all';
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    search.value = name;
+    render();
+    document.querySelector('#cron-control')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  };
+  window.addEventListener('hashchange', applyCronHash);
+  applyCronHash();
   render();
 }
 

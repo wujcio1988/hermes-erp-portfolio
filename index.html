@@ -9,6 +9,44 @@
   <meta name="author" content="Artur Kozłowski">
   <link rel="canonical" href="https://wujcio1988.github.io/hermes-erp-portfolio/">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "Artur Kozłowski — Hermes Agent dla operacji ERP",
+        "url": "https://wujcio1988.github.io/hermes-erp-portfolio/",
+        "inLanguage": "pl",
+        "author": { "@type": "Person", "name": "Artur Kozłowski" }
+      },
+      {
+        "@type": "Person",
+        "name": "Artur Kozłowski",
+        "url": "https://wujcio1988.github.io/hermes-erp-portfolio/",
+        "sameAs": ["https://github.com/wujcio1988"],
+        "jobTitle": "Konsultant ERP · projektant workflowów AI",
+        "description": "Projektuje produkcyjne systemy AI dla operacji ERP: poczta, portal eMU, baza wiedzy, Telegram Mini Apps i multi-agent Kanban."
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Hermes Agent dla operacji ERP — case study",
+        "about": {
+          "@type": "SoftwareApplication",
+          "name": "Hermes Agent",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "WSL2"
+        },
+        "author": { "@type": "Person", "name": "Artur Kozłowski" },
+        "inLanguage": "pl",
+        "datePublished": "2026-08-08",
+        "dateModified": "2026-08-09"
+      }
+    ]
+  }
+  </script>
   <meta property="og:type" content="website">
   <meta property="og:title" content="Hermes Agent dla operacji ERP — Artur Kozłowski">
   <meta property="og:description" content="Od sygnału w e-mailu lub eMU do kontrolowanej decyzji, technicznej analizy i zweryfikowanego raportu.">
@@ -47,12 +85,13 @@
       <a href="#workflows">Workflowy</a>
       <a href="#mini-apps">Mini Apps</a>
       <a href="#cron-control">Automatyzacje</a>
+      <a href="#incidents">Incydenty</a>
       <a href="#about">O mnie</a>
     </nav>
 
     <div class="header-actions">
       <button class="text-button" type="button" data-open-english>EN summary</button>
-      <a class="header-github" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener">
+      <a class="header-github" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener noreferrer">
         GitHub <span aria-hidden="true">↗</span>
       </a>
     </div>
@@ -70,7 +109,7 @@
         <p class="hero-lead">Hermes Agent łączy moją pocztę, portal eMU, bazę wiedzy, Telegram i specjalistycznego tech-workera. Każdy sygnał przechodzi przez kontrolowany workflow — od rozpoznania kontekstu do draftu, analizy technicznej albo gotowego raportu.</p>
         <div class="hero-cta">
           <a class="button button-primary" href="#workflows">Zobacz pełny workflow <span aria-hidden="true">↓</span></a>
-          <a class="button button-secondary" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener">Dokumentacja na GitHub <span aria-hidden="true">↗</span></a>
+          <a class="button button-secondary" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener noreferrer">Dokumentacja na GitHub <span aria-hidden="true">↗</span></a>
         </div>
         <ul class="hero-proof" aria-label="Najważniejsze parametry systemu">
           <li><strong>43</strong><span>aktywne crony</span></li>
@@ -486,6 +525,55 @@
       </div>
     </section>
 
+    <section id="incidents" class="section section-shell incidents" aria-labelledby="incidents-title">
+      <p class="eyebrow" data-reveal><span class="status-dot status-dot-amber"></span> 06 · WHAT BROKE & HOW WE FIXED</p>
+      <h2 id="incidents-title" data-reveal>System ma pamięć błędów,<br>nie tylko osiągnięć.</h2>
+      <p class="section-lead" data-reveal>Każda awaria produkcyjna miała root cause, naprawę i zabezpieczenie. To nie jest dekoracja — te incydenty napisały reguły, które widać w safety gates.</p>
+      <div class="incident-grid">
+        <article class="incident-card" data-reveal>
+          <span class="incident-index">01</span>
+          <h3>Checkpoint gubił maile</h3>
+          <dl>
+            <div><dt>OBJAW</dt><dd>Po przerwaniu skanu następny przebieg pomijał wiadomości — stan był zapisywany przed zakończeniem analizy.</dd></div>
+            <div><dt>ROOT CAUSE</dt><dd>Checkpoint commitowany przed sukcesem pełnego skanu, bez modelu rozpoczęcia/zakończenia.</dd></div>
+            <div><dt>FIX</dt><dd>Zapis stanu dopiero po udanym przebiegu; cykl życia z jawnym krokiem zatwierdzenia.</dd></div>
+            <div><dt>PREVENTION</dt><dd>Codzienny feedback porównuje zaakceptowane drafty z wiadomościami faktycznie widocznymi w Sent.</dd></div>
+          </dl>
+        </article>
+        <article class="incident-card" data-reveal>
+          <span class="incident-index">02</span>
+          <h3>Router routował „biuletyn" jak BI</h3>
+          <dl>
+            <div><dt>OBJAW</dt><dd>Sprawy bez sygnału technicznego trafiały do tech-workera przez zbyt szeroką klasyfikację.</dd></div>
+            <div><dt>ROOT CAUSE</dt><dd>Regex <code>\bbi\b</code> łapał słowa takie jak „biuletyn" i „bilet"; brak limitu routingu na tick.</dd></div>
+            <div><dt>FIX</dt><dd>Ściślejsze wzorce, limity stawek i jawne kategorie zamiast pojedynczych tokenów.</dd></div>
+            <div><dt>PREVENTION</dt><dd>Przegląd fałszywych trafień jako stały element utrzymania klasyfikatora.</dd></div>
+          </dl>
+        </article>
+        <article class="incident-card" data-reveal>
+          <span class="incident-index">03</span>
+          <h3>Rozjazd performer_group w bazie wiedzy</h3>
+          <dl>
+            <div><dt>OBJAW</dt><dd>Raporty bazy wiedzy pokazywały błędne grupy wykonawcze dla części rekordów.</dd></div>
+            <div><dt>ROOT CAUSE</dt><dd>API i sync zwracały różne wartości tego samego pola; brak kanonicznego mapowania.</dd></div>
+            <div><dt>FIX</dt><dd>Obsługa rozbieżności w skillach i jedno źródło mapowania po stronie zapisu.</dd></div>
+            <div><dt>PREVENTION</dt><dd>Diagnostyka dual-read porównuje odczyt API z lokalnym stanem.</dd></div>
+          </dl>
+        </article>
+        <article class="incident-card" data-reveal>
+          <span class="incident-index">04</span>
+          <h3>Embeddingi nie nadążały za sync</h3>
+          <dl>
+            <div><dt>OBJAW</dt><dd>Świeże rekordy wypadały z wyszukiwania semantycznego — pokrycie wektorów spadło do ok. 60%.</dd></div>
+            <div><dt>ROOT CAUSE</dt><dd>Sync co 15 minut, embedding co 3 godziny — kolejka rosła szybciej niż generator wektorów.</dd></div>
+            <div><dt>FIX</dt><dd>Wyrównanie rytmu przetwarzania i raport postępu z widocznymi regresami.</dd></div>
+            <div><dt>PREVENTION</dt><dd>Tygodniowy raport jakości knowledge layer zamiast milczącej degradacji.</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="incident-note" data-reveal>Wspólny wzorzec: każdy incydent kończył się mechanizmem, który uczynił powtórkę widoczną lub niemożliwą — zanim dotarła do klienta.</p>
+    </section>
+
     <section id="about" class="section section-shell about" aria-labelledby="about-title">
       <div class="about-card" data-reveal>
         <div class="about-monogram" aria-hidden="true"><span>AK</span><i></i></div>
@@ -495,8 +583,8 @@
           <p class="about-role">Konsultant ERP · projektant workflowów AI · praktyk automatyzacji</p>
           <p>Łączę wiedzę wdrożeniową Comarch ERP Optima i eMU z agentami AI, bazami danych oraz automatyzacją operacyjną. Buduję rozwiązania, które mają stan, audyt, granice bezpieczeństwa i realny punkt odbioru — nie tylko efektowny prompt.</p>
           <div class="about-links">
-            <a class="button button-primary" href="https://github.com/wujcio1988" target="_blank" rel="noopener">Mój GitHub <span aria-hidden="true">↗</span></a>
-            <a class="button button-secondary" href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener">Hermes Agent <span aria-hidden="true">↗</span></a>
+            <a class="button button-primary" href="https://github.com/wujcio1988" target="_blank" rel="noopener noreferrer">Mój GitHub <span aria-hidden="true">↗</span></a>
+            <a class="button button-secondary" href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener noreferrer">Hermes Agent <span aria-hidden="true">↗</span></a>
           </div>
         </div>
         <div class="about-index">
@@ -531,7 +619,7 @@
         <li><strong>Safety:</strong> read-only by default, proposal-first execution, explicit human approval and verified artifacts.</li>
       </ul>
       <p class="dialog-note">Stack: Hermes Agent · WSL2 · Telegram · himalaya · Playwright · SQLite/FTS5 · nomic-embed-text · MSSQL · Kanban · Tailscale.</p>
-      <a class="button button-primary" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener">View the repository <span aria-hidden="true">↗</span></a>
+      <a class="button button-primary" href="https://github.com/wujcio1988/hermes-erp-portfolio" target="_blank" rel="noopener noreferrer">View the repository <span aria-hidden="true">↗</span></a>
     </div>
   </dialog>
 </body>

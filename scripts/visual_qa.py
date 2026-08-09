@@ -90,6 +90,12 @@ with sync_playwright() as p:
 
     axe_page = browser.new_page(viewport={"width": 1440, "height": 1000})
     axe_page.goto("http://127.0.0.1:4173/", wait_until="networkidle")
+    # Finish all reveal animations before evaluating contrast (below-fold
+    # elements start at opacity 0 and axe must measure final colors).
+    axe_page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    axe_page.wait_for_timeout(1200)
+    axe_page.evaluate("window.scrollTo(0, 0)")
+    axe_page.wait_for_timeout(900)
     axe_page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
     axe_result = axe_page.evaluate(
         """async () => await axe.run(document, {

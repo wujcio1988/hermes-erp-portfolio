@@ -13,8 +13,13 @@ const requiredFiles = [
   'assets/img/system-architecture.svg',
   'assets/img/social-card.png',
   'assets/img/favicon.svg',
+  'assets/img/favicon-192.png',
+  'assets/img/favicon-512.png',
+  'assets/img/apple-touch-icon.png',
   'robots.txt',
   'sitemap.xml',
+  'manifest.json',
+  '.well-known/security.txt',
   '.nojekyll',
 ];
 
@@ -74,6 +79,11 @@ test('SEO and social metadata are production-ready', () => {
   assert.match(html, /rel="canonical" href="https:\/\/wujcio1988\.github\.io\/hermes-erp-portfolio\/"/);
   assert.match(html, /<dialog id="english-summary" lang="en"/);
   assert.equal((html.match(/class="device-screen" aria-hidden="true"/g) || []).length, 3);
+  assert.match(html, /application\/ld\+json/);
+  assert.match(html, /rel="manifest" href="manifest\.json"/);
+  assert.match(html, /rel="apple-touch-icon"/);
+  assert.match(html, /id="incidents"/);
+  assert.match(html, /rel="noopener noreferrer"/);
 });
 
 test('CSS includes responsive, focus and reduced-motion treatment', () => {

@@ -15,7 +15,8 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
 const entries = [
-  'index.html', '.nojekyll', 'robots.txt', 'sitemap.xml', 'README.md', 'LICENSE',
+  'index.html', '.nojekyll', 'robots.txt', 'sitemap.xml', 'manifest.json', '.well-known',
+  'README.md', 'LICENSE',
   'assets', 'docs', 'examples', 'diagrams'
 ];
 for (const entry of entries) {

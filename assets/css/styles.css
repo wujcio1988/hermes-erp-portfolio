@@ -169,6 +169,11 @@ kbd {
   animation: livePulse 2.2s ease-in-out infinite;
 }
 
+.status-dot-amber {
+  background: var(--orange);
+  box-shadow: 0 0 0 5px rgba(243, 184, 107, 0.1), 0 0 18px rgba(243, 184, 107, 0.75);
+}
+
 .section-heading {
   max-width: 790px;
   margin-bottom: clamp(42px, 6vw, 72px);
@@ -1174,7 +1179,7 @@ kbd {
 }
 
 .workflow-tabs button span {
-  color: rgba(127, 148, 137, 0.55);
+  color: #93a69b;
   font-family: var(--mono);
   font-size: 8px;
 }
@@ -1466,7 +1471,7 @@ kbd {
 .app-banner small,
 .app-card small {
   display: block;
-  color: #66776d;
+  color: #40594a;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1547,7 +1552,7 @@ kbd {
 
 .app-draft span,
 .app-worker-preview > span {
-  color: #84928a;
+  color: #5a6b60;
   font-family: var(--mono);
   font-size: 7px;
 }
@@ -1627,7 +1632,7 @@ kbd {
 
 .app-safety {
   margin: 10px 14px;
-  color: #8a9990;
+  color: #4f6056;
   font-size: 7px;
   text-align: center;
 }
@@ -2797,6 +2802,101 @@ dialog::backdrop {
   to { opacity: 1; transform: none; }
 }
 
+/* Incidents */
+.incident-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.incident-card {
+  position: relative;
+  padding: 26px 26px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(160deg, rgba(243, 184, 107, 0.045), transparent 42%),
+    var(--surface);
+}
+
+.incident-card::before {
+  position: absolute;
+  top: 0;
+  left: 26px;
+  width: 42px;
+  height: 2px;
+  background: var(--orange);
+  border-radius: 2px;
+  content: "";
+}
+
+.incident-index {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--orange);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+.incident-card h3 {
+  margin: 0 0 18px;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.incident-card dl {
+  margin: 0;
+}
+
+.incident-card dl > div {
+  padding: 11px 0;
+  border-top: 1px dashed rgba(191, 230, 206, 0.1);
+}
+
+.incident-card dl > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.incident-card dt {
+  margin-bottom: 4px;
+  color: #b9c8bf;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+
+.incident-card dd {
+  margin: 0;
+  color: var(--paper-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.incident-card dd code {
+  padding: 1px 5px;
+  border: 1px solid rgba(191, 230, 206, 0.12);
+  border-radius: 5px;
+  background: rgba(191, 230, 206, 0.06);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.incident-note {
+  max-width: 780px;
+  margin: 34px 0 0;
+  padding: 16px 20px;
+  border: 1px solid rgba(243, 184, 107, 0.16);
+  border-radius: var(--radius-sm);
+  background: rgba(243, 184, 107, 0.04);
+  color: var(--paper-soft);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
 /* Tablet */
 @media (max-width: 1080px) {
   .site-nav {
@@ -3373,6 +3473,14 @@ dialog::backdrop {
 
   .stack-grid {
     grid-template-columns: 1fr;
+  }
+
+  .incident-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .incident-card {
+    padding: 22px 20px 20px;
   }
 
   .about-card {
